@@ -394,5 +394,4 @@ table.t tr:last-child td { border-bottom: 0; }
 @media (max-width: 960px) { .hide-desktop { display: inline-flex; } }
 @media (max-width: 560px) { .hide-sm { display: none; } }
 
-.home-cta { width: 100%; text-align: left; cursor: pointer; gap: 20px; border-radius: 28px; color: var(--ink); }
-@media (max-width: 560px) { .home-cta.row { flex-wrap: wrap; padding: 22px; } .home-cta .grow { flex-basis: 100%; } .home-cta .btn { width: 100%; } }
+

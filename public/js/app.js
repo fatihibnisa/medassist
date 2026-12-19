@@ -1,4 +1,5 @@
 import { diseasesView } from './views/diseases.js';
+import { welcomeView, WELCOMED } from './views/welcome.js';
 import { startApp, route, app, session, refreshSession, globalActions, onAfterRender } from './core.js';
 import './body-map.js'; // registers the <body-map> custom element used by the "Tana xaritasi" picker
 import { notifActions, startNotifications, stopNotifications, drawer } from './ui.js';
@@ -21,6 +22,7 @@ const P = ['PATIENT'], D = ['DOCTOR'], A = ['ADMIN'], PD = ['PATIENT', 'DOCTOR']
 // Installed app (APK or "Add to Home Screen"): skip the marketing page and open on sign-in or the user's home.
 const inApp = navigator.userAgent.includes('MedAssistApp') || matchMedia('(display-mode: standalone)').matches;
 route('/', () => landingView());
+route('/welcome', () => welcomeView());
 route('/privacy', () => privacyView());
 route('/verify', (p) => verifyView(p));
 route('/verify/:code', (p) => verifyView(p));
@@ -75,7 +77,11 @@ route('/404', () => notFoundView(), { notFound: true });
   startApp(document.getElementById('app'));
   if (await refreshSession()) { startNotifications(); if (session.user.role === 'PATIENT') startReminders(); }
   const boot = document.getElementById('boot'); if (boot) boot.remove();
-  if (inApp && ['', '#', '#/'].includes(location.hash)) location.replace('#/login');
+  // The very first time on a phone, the helper robot says hello.
+  const phone = inApp || matchMedia('(max-width: 960px)').matches;
+  let welcomed = false; try { welcomed = !!localStorage.getItem(WELCOMED); } catch { welcomed = true; }
+  if (phone && !welcomed && ['', '#', '#/', '#/login', '#/app'].includes(location.hash)) location.replace('#/welcome');
+  else if (inApp && ['', '#', '#/'].includes(location.hash)) location.replace('#/login');
   await app.navigate();
   // On localhost (active development) a cached service worker causes more confusion than it's worth —
   // drop any previously-registered one so every reload is guaranteed to hit the real server.

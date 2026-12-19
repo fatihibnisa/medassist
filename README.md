@@ -58,7 +58,7 @@ Demo akkauntlarning paroli `Demo12345`:
 
 Development rejimida SMS kod ekranda ko‘rsatiladi.
 
-**Testlar:** `npm test` buyrug‘i 21 ta end-to-end API testni ishga tushiradi. Ular haqiqiy server va vaqtinchalik bazada ishlaydi.
+**Testlar:** `npm test` buyrug‘i 22 ta end-to-end API testni ishga tushiradi. Ular haqiqiy server va vaqtinchalik bazada ishlaydi.
 
 ## Domenga joylash (Ubuntu server, VPS)
 

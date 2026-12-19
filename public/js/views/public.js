@@ -1,6 +1,6 @@
 import { privacy, privacyHtml } from '../privacy.js';
 import { esc, icon, logo, logoMark, session, app, api, theme, fmtDay, fmtDate, errMsg, spinner, t, langSwitch, toast } from '../core.js';
-import { shell, bodyMap, ornament, ikat, mapStage } from '../ui.js';
+import { shell, bodyMap, ornament, ikat } from '../ui.js';
 import { openScanner, scanImageFile, codeFromScan } from './common.js';
 
 const install = { prompt: null };

@@ -117,8 +117,6 @@ export function personIllustration(kind) {
 }
 /** Body map on an ornamental stage, with room either side for floating finding bubbles. */
 export const findStage = (inner, cls = '') => '<div class="map-stage find-stage ' + cls + '">' + ornament() + inner + '</div>';
-export const painLegend = () => '<div class="legend"><span><i style="background:#EAB308"></i>1–2</span><span><i style="background:#F59E0B"></i>3–4</span><span><i style="background:#F97316"></i>5–7</span><span><i style="background:#EF4444"></i>8–10</span></div>';
-export const selFrom = (segments) => Object.fromEntries((segments || []).map((s) => [s.code, s]));
 /** Body map on an ornamental stage. */
 export const mapStage = (inner, cls = '') => '<div class="map-stage ' + cls + '">' + ornament() + inner + '</div>';
 
@@ -223,4 +221,3 @@ export function shell(content, opts = {}) {
 // h2: the first organizational heading under a page's single shell-rendered h1 (sections never nest deeper
 // than h3 in this app, so starting here keeps every page's heading order unbroken).
 export const sectionHead = (title, right = '') => '<div class="row between sec-head"><h2>' + esc(title) + ikat() + '</h2>' + right + '</div>';
-export const initialsOf = initials;
