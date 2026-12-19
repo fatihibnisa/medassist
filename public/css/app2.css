@@ -1030,3 +1030,39 @@ html { background: var(--canvas); }
 .mid-info { gap: 1cqw; font-size: 3cqw; } .mid-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mid-info strong { font-size: 3.6cqw; padding-top: 1cqw; } .mid-info svg { width: 3.4cqw; height: 3.4cqw; }
 .mid-qr { width: 15cqw; height: 15cqw; padding: .8cqw; border-radius: 2cqw; }
 .mid-note { font-size: 2.2cqw; }
+
+/* ================= start-up, visitor, health card, pictures ================= */
+.splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #f1f3fa; color: #0b1530; }
+.splash img { border-radius: 26px; box-shadow: 0 18px 34px -18px rgba(19, 102, 214, .8); } .splash h1 { font-size: 24px; margin: 0; }
+.splash i { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #cfe0f7; border-top-color: #1366d6; animation: rot .8s linear infinite; }
+.in-app .theme-btn, .in-app [data-act="theme"] { display: none; }
+.guest-in { flex: none; }
+
+.ai-hero { min-height: 232px; }
+.ai-hero .ai-text { width: 60%; gap: 8px; } .ai-hero .ai-text h2 { font-size: 21px; line-height: 1.2; }
+.ai-text ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.ai-text li { font-size: 12px; line-height: 1.3; padding: 5px 9px; border-radius: 10px; background: rgba(255, 255, 255, .16); }
+.ai-hero.red { background: linear-gradient(100deg, #b4232f 0, #8f2340 45%, #2a5f95 100%); }
+
+.dev { min-height: 168px; }
+img.dev-art { margin: auto -10px -10px auto; width: 108px; height: 108px; object-fit: contain; transform: none; border-radius: 18px; background: #fff; box-shadow: none; mix-blend-mode: multiply; }
+:root[data-theme="dark"] img.dev-art { mix-blend-mode: normal; }
+
+/* the six code boxes end where the sixth box ends, so no caret shows beside them */
+.otp-wrap { width: 288px; max-width: 100%; margin: 0 auto; justify-content: flex-start; }
+
+/* the hint under a tapped spot on the 3D body */
+.body3d-hint, .body3d button.body3d-hint { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 2px; width: max-content; max-width: 92%; padding: 10px 18px; border: 1px solid #cfe0f7; border-radius: 18px; background: #fff; color: #0b1530; box-shadow: 0 14px 28px -14px rgba(9, 40, 100, .7); }
+.body3d-hint[hidden] { display: none; }
+.body3d-hint b { font-size: 14px; } .body3d-hint span { font-size: 11.5px; font-weight: 700; color: #1366d6; }
+
+/* every call to action: the same glossy blue as the pictures */
+.btn-primary, .btn-primary:hover, .tabbar .fab, .m-banner .go, .body3d-hint + .btn-primary { background: radial-gradient(130% 180% at 22% -20%, #7fd4ff 0, #2f8ae8 42%, #1656b8 100%); color: #fff; border: 0; box-shadow: 0 14px 20px -12px rgba(21, 70, 159, .85), inset 0 2px 3px rgba(255, 255, 255, .55), inset 0 -4px 8px rgba(6, 26, 80, .3); }
+
+/* five tabs always fit, even with a long word in the current one */
+@media (max-width: 960px) {
+  body .tabbar { left: 10px; right: 10px; gap: 2px; padding: 7px; }
+  body .tabbar button:not(.fab) { width: 42px; min-width: 42px; }
+  body .tabbar button:not(.fab)[aria-current="page"] { padding: 0 12px; min-width: 0; gap: 5px; }
+  body .tabbar button:not(.fab)[aria-current="page"] span { text-transform: none; font-size: 12px; }
+}

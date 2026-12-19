@@ -9,7 +9,7 @@ export const BOT = '/img/doctor-bot.jpg';
 export function welcomeView() {
   const done = () => {
     try { localStorage.setItem(WELCOMED, '1'); } catch { /* private mode */ }
-    go(session.user ? app.homeFor(session.user) : '#/login');
+    go(session.user ? app.homeFor(session.user) : '#/app');
   };
   return {
     title: 'Xush kelibsiz',

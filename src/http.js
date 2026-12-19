@@ -160,7 +160,7 @@ const attr = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&
 let indexCache = null;
 export function fillIndex(html) {
   const verify = config.googleVerification ? '<meta name="google-site-verification" content="' + attr(config.googleVerification) + '">' : '';
-  return html.replace(/%PUBLIC_URL%/g, attr(config.publicUrl)).replace('%GOOGLE_VERIFY%', verify);
+  return html.replace(/%PUBLIC_URL%/g, attr(config.publicUrl)).replace('<!--GOOGLE_VERIFY-->', verify);
 }
 export function sendIndex(req, res, status = 200) {
   if (!indexCache || !config.isProd) {

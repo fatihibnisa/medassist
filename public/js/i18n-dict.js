@@ -1257,7 +1257,14 @@ const T = [
   ["O‘pka", "Лёгкие", "Lungs"],
   ["Yurak", "Сердце", "Heart"],
   ["Buyrak", "Почки", "Kidneys"],
-  ["Bo‘g‘im", "Суставы", "Joints"]
+  ["Bo‘g‘im", "Суставы", "Joints"],
+  ["Mehmon", "Гость", "Guest"],
+  ["Salomatlik yordamchingiz", "Ваш помощник по здоровью", "Your health assistant"],
+  ["Faol shikoyat yo‘q", "Активных жалоб нет", "No open complaints"],
+  ["Og‘riq joyini belgilang va shifokorga murojaat qiling.", "Отметьте, где болит, и обратитесь к врачу.", "Mark where it hurts and contact a doctor."],
+  ["og‘riq", "боль", "pain"],
+  ["Holatingiz", "Ваше состояние", "Your condition"],
+  ["Tibbiy kartada kasallik va allergiyangizni yozib qo‘ying.", "Запишите болезни и аллергии в медкарте.", "Note your illnesses and allergies in the medical card."]
 ];
 
 export const RU = {};

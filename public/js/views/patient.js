@@ -68,13 +68,15 @@ export function patientHome() {
   const s = { items: null, visits: null, doctors: [], error: '' };
   let stop = null;
   const load = async () => {
+    if (!session.user) { s.items = []; s.visits = []; return; }
     const [items, visits] = await Promise.all([api('/consultations/my'), api('/appointments/my')]);
     if (JSON.stringify([items, visits]) !== JSON.stringify([s.items, s.visits])) { s.items = items; s.visits = visits; app.render(); }
   };
   return {
     title: 'Bosh sahifa',
     html() {
-      const u = session.user;
+      const guest = !session.user;
+      const u = session.user || { id: 0, fullName: '', patient: {} };
       const active = (s.items || []).filter((c) => ACTIVE.includes(c.status));
       let worst = null;
       for (const c of active) for (const x of c.segments) if (!worst || x.pain > worst.pain) worst = x;
@@ -82,7 +84,7 @@ export function patientHome() {
       const ok = s.items !== null && !active.length;
       const tone = ok ? 'ok' : red ? 'err' : 'warn';
       const hour = new Date().getHours();
-      const greet = t(hour < 5 ? 'Xayrli tun' : hour < 12 ? 'Xayrli tong' : hour < 18 ? 'Xayrli kun' : 'Xayrli kech') + ', ' + esc(u.fullName.split(' ')[0]) + '!';
+      const greet = t(hour < 5 ? 'Xayrli tun' : hour < 12 ? 'Xayrli tong' : hour < 18 ? 'Xayrli kun' : 'Xayrli kech') + (guest ? '!' : ', ' + esc(u.fullName.split(' ')[0]) + '!');
       const statusTitle = s.items === null ? t('Holatingiz yuklanmoqda…') : ok ? t('Ahvolingiz yaxshi') : red ? t('Diqqat: shoshilinch belgi bor') : t('{n} ta faol murojaat', { n: active.length });
       const statusText = ok ? t('Tanangizning barcha sohalari sog‘lom ko‘rinmoqda. Biror joyingiz bezovta qilsa, xaritada belgilang.') : red ? t('Darhol 103 ga qo‘ng‘iroq qiling. Murojaatingiz shifokorga birinchi navbatda ko‘rsatiladi.') : t('Belgilangan sohalar xaritada rangli ko‘rsatilgan. Shifokor javobini shu yerda ko‘rasiz.');
       const pulseLabel = s.items === null ? '' : ok ? t('Sog‘lom') : worst ? t(SEGMENT_NAMES[worst.code]) + ' · ' + worst.pain + '/10' : '';
@@ -102,31 +104,37 @@ export function patientHome() {
         : '<div class="m-card col g12"><span class="sm muted">' + esc(t('Hozircha rejalashtirilgan qabul yo‘q.')) + '</span><a class="btn btn-primary btn-block" href="#/app/doctors?mode=visit">' + icon('calendar', 18) + esc(t('Qabulga yozilish')) + '</a></div>';
       // The top of the home screen: greeting, how complete the medical card is, and the robot.
       const p = u.patient || {};
-      const facts = [p.birthYear, p.gender, p.bloodType, p.allergies, p.chronic, p.emergencyContact, p.address];
-      const filled = Math.round(facts.filter(Boolean).length / facts.length * 100);
-      const heroTop = '<section class="ai-hero">' + '<img class="ai-bot" src="' + BOT + '" alt="">' +
-        '<div class="ai-text"><h2>' + esc(t('Tibbiy karta')) + '</h2>' +
-        '<div class="ai-score"><b>' + filled + '</b><span>%</span></div><div class="ai-bar"><i style="width:' + filled + '%"></i></div>' +
-        '<p>' + esc(t('to‘ldirilgan')) + '</p><a href="#/app/profile/medical">' + esc(t('To‘ldirish')) + icon('next', 14, 2.6) + '</a></div></section>';
+      // How things stand, from what is really recorded: open requests, the sorest spot, and the health notes.
+      const headline = guest ? t('Salomatlik yordamchingiz') : s.items === null ? t('Holatingiz yuklanmoqda…') : red ? t('Diqqat: shoshilinch belgi bor') : active.length ? t('{n} ta faol murojaat', { n: active.length }) : t('Faol shikoyat yo‘q');
+      const notes = guest ? [t('Og‘riq joyini belgilang va shifokorga murojaat qiling.')] : [
+        worst ? t(SEGMENT_NAMES[worst.code]) + ' · ' + t('og‘riq') + ' ' + worst.pain + '/10' : '',
+        p.chronic ? t('Surunkali') + ': ' + p.chronic : '',
+        p.allergies ? t('Allergiya') + ': ' + p.allergies : '',
+        p.bloodType ? t('Qon guruhi') + ': ' + p.bloodType : ''
+      ].filter(Boolean);
+      const [go2, goLabel] = guest ? ['#/register', 'Ro‘yxatdan o‘tish'] : active.length ? ['#/app/history', 'Ko‘rish'] : ['#/app/profile/medical', 'Tibbiy karta'];
+      const heroTop = '<section class="ai-hero' + (red ? ' red' : '') + '"><img class="ai-bot" src="' + BOT + '" alt="">' +
+        '<div class="ai-text"><small>' + esc(t('Holatingiz')) + '</small><h2>' + esc(headline) + '</h2>' +
+        (notes.length ? '<ul>' + notes.slice(0, 3).map((n) => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '<p>' + esc(t('Tibbiy kartada kasallik va allergiyangizni yozib qo‘ying.')) + '</p>') +
+        '<a href="' + go2 + '">' + esc(t(goLabel)) + icon('next', 14, 2.6) + '</a></div></section>';
       const sos = '<a class="sos" href="tel:103"><span class="sos-ic">' + icon('phone', 20) + '</span><span class="col grow"><b>' + esc(t('Tez yordam: 103')) + '</b><small>' + esc(t('Xavfli holatda qo‘ng‘iroq qiling')) + '</small></span><span class="sos-go">' + icon('next', 16, 2.8) + '</span></a>';
       // today's doses that are still to be taken
       const doses = ((meds.data && meds.data.doses) || []).filter((d) => dayKey(d.dueAt) === dayKey(Date.now()));
       const left = doses.filter((d) => !d.status).length;
-      const tile = (href, ic, label, note, live) => '<a class="dev" href="' + href + '"><b>' + esc(t(label)) + '</b><small class="' + (live ? 'on' : '') + '"><i></i>' + esc(note) + '</small><span class="dev-art">' + icon(ic, 34, 1.9) + '</span></a>';
+      const tile = (href, art, label, note, live) => '<a class="dev" href="' + href + '"><b>' + esc(t(label)) + '</b><small class="' + (live ? 'on' : '') + '"><i></i>' + esc(note) + '</small><img class="dev-art" src="/img/i-' + art + '.jpg" alt=""></a>';
       const grid = '<div class="row between"><h3>' + esc(t('Bo‘limlar')) + '</h3><a class="sm b" href="#/app/history">' + esc(t('Murojaatlarim')) + '</a></div><div class="devs">' +
-        tile('#/app/doctors', 'steth', 'Shifokorlar', s.doctors.length ? s.doctors.length + ' ' + t('mutaxassis') : t('izlash'), s.doctors.length > 0) +
+        tile('#/app/doctors', 'doctors', 'Shifokorlar', s.doctors.length ? s.doctors.length + ' ' + t('mutaxassis') : t('izlash'), s.doctors.length > 0) +
         tile('#/app/new', 'chat', 'Murojaat', active.length ? active.length + ' ' + t('faol') : t('yangi yozish'), active.length > 0) +
-        tile('#/app/meds', 'pill', 'Dorilar', left ? left + ' ' + t('ta qabul qoldi') : t('eslatma yo‘q'), left > 0) +
-        tile('#/app/visits', 'calendar', 'Qabul', upcoming.length ? new Date(upcoming[0].startAt).getDate() + ' ' + fmtMonthShort(upcoming[0].startAt) + ', ' + fmtTime(upcoming[0].startAt) : t('rejada yo‘q'), upcoming.length > 0) +
-        tile('#/app/meds/courses', 'file', 'Retseptlar', t('tibbiy tavsiyalar'), false) +
+        tile('#/app/meds', 'meds', 'Dorilar', left ? left + ' ' + t('ta qabul qoldi') : t('eslatma yo‘q'), left > 0) +
+        tile('#/app/visits', 'visit', 'Qabul', upcoming.length ? new Date(upcoming[0].startAt).getDate() + ' ' + fmtMonthShort(upcoming[0].startAt) + ', ' + fmtTime(upcoming[0].startAt) : t('rejada yo‘q'), upcoming.length > 0) +
+        tile('#/app/meds/courses', 'rx', 'Retseptlar', t('tibbiy tavsiyalar'), false) +
         tile('#/app/diseases', 'heart', 'Kasalliklar', t('belgi va maslahat'), false) + '</div>';
       const specs = '<div class="spec-row"><a href="#/app/doctors">' + esc(t('Hammasi')) + '</a>' + SPECIALTIES.map((x) => '<a href="#/app/doctors?specialty=' + encodeURIComponent(x) + '">' + esc(t(x)) + '</a>').join('') + '</div>';
       const docTile = (d) => '<a class="doc-tile" href="#/app/doctor/' + d.id + '"><span class="pic">' + avatar(d, { size: 84 }) + '</span><b>Dr. ' + esc(d.fullName) + '</b><small>' + esc(t(d.specialty)) + (d.rating ? ' · ★ ' + d.rating.toFixed(1) : '') + '</small></a>';
       const topDoctors = s.doctors.length ? '<div class="row between"><h3>' + esc(t('Mashhur shifokorlar')) + '</h3><a class="sm b" href="#/app/doctors">' + esc(t('Barchasi')) + '</a></div><div class="doc-row">' + s.doctors.map(docTile).join('') + '</div>' : '';
-      const hello = '<div class="hello"><small>' + esc(greet.split(',')[0]) + ', ' + esc(u.fullName.split(' ')[0]) + '</small><h2>' + esc(t('Sog‘lig‘ingiz nazoratda')) + '</h2></div>';
+      const hello = '<div class="hello"><small>' + greet + '</small><h2>' + esc(t('Sog‘lig‘ingiz nazoratda')) + '</h2></div>';
       const phone = '<div class="m-home col g16">' + hello + specs + sos + heroTop +
         (red ? emergency() : '') +
-        (active.length ? '<a class="m-banner warn" href="#/app/history"><span class="col"><b>' + esc(statusTitle) + '</b><small>' + esc(pulseLabel) + '</small></span><span class="go">' + esc(t('Ko‘rish')) + '</span></a>' : '') +
         grid +
         topDoctors + '<div class="row between"><h3>' + esc(t('Navbatdagi qabul')) + '</h3><a class="sm b" href="#/app/visits">' + esc(t('Hammasini ko‘rish')) + '</a></div>' + nextCard +
         '<a class="m-banner" href="#/app/new"><span class="col"><b>' + esc(t('Tezkor onlayn maslahat')) + '</b><small>' + esc(t('Shifokorga hozir murojaat yuboring')) + '</small></span><span class="go">' + esc(t('Ulanish')) + '</span></a>' +
@@ -136,9 +144,10 @@ export function patientHome() {
     },
     async mount() {
       try { await load(); } catch (e) { s.error = errMsg(e); s.items = []; s.visits = []; app.render(); }
-      stop = poller(load, 15000);
-      loadIdQr().then((fresh) => { if (fresh) app.render(); }).catch(() => {});
-      refreshMeds().then(() => app.render()).catch(() => {});
+      if (session.user) {
+        stop = poller(load, 15000);
+        refreshMeds().then(() => app.render()).catch(() => {});
+      }
       api('/doctors').then((list) => { s.doctors = list.slice().sort((a, b) => (b.rating || 0) - (a.rating || 0)).slice(0, 8); app.render(); }).catch(() => {});
     },
     on: { idQr: showIdQr },
@@ -500,6 +509,7 @@ export function doctorPage(params) {
       slot(el) { s.slot = Number(el.dataset.v); app.render(); setTimeout(() => { const n = document.querySelector('.book-confirm'); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 30); },
       scrollBook() { const n = document.getElementById('book'); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
       async book() {
+        if (!session.user) { go('#/register'); return; }
         s.saving = true; app.render();
         try {
           await api('/appointments', { method: 'POST', body: { doctorId: s.d.id, startAt: s.slot, reason: s.reason } });

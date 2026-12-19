@@ -285,7 +285,7 @@ export function promptSheet({ title, text = '', label = '', placeholder = '', ok
 export const theme = {
   get: () => { try { return localStorage.getItem('ma-theme'); } catch { return null; } },
   // Light unless the user picks dark: the app is designed light-first.
-  isDark() { return this.get() === 'dark'; },
+  isDark() { return !inApp && this.get() === 'dark'; },
   toggle() { const next = this.isDark() ? 'light' : 'dark'; try { localStorage.setItem('ma-theme', next); } catch { /* private mode */ } this.apply(); app.render(); },
   apply() { document.documentElement.setAttribute('data-theme', this.isDark() ? 'dark' : 'light'); const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', this.isDark() ? '#060A16' : '#F2F6FC'); }
 };
@@ -301,9 +301,12 @@ export const go = (hash) => { if (location.hash === hash) app.navigate(); else l
 const afterRender = [];
 export const onAfterRender = (fn) => afterRender.push(fn);
 
+/** The installed app (APK or added to the home screen) has no marketing page and always uses the light design. */
+export const inApp = navigator.userAgent.includes('MedAssistApp') || matchMedia('(display-mode: standalone)').matches;
+
 export const app = {
   root: null, view: null, renderQueued: false, depth: 0,
-  homeFor(u) { return !u ? '#/' : u.role === 'PATIENT' ? '#/app' : u.role === 'DOCTOR' ? '#/doctor' : '#/admin'; },
+  homeFor(u) { return !u ? '#/app' : u.role === 'PATIENT' ? '#/app' : u.role === 'DOCTOR' ? '#/doctor' : '#/admin'; },
   signedOut() { session.token = null; session.user = null; hint.set(false); saved.clear(); if (!/^#\/(login|register|reset|verify|$)/.test(location.hash || '#/')) { rememberNext(); go('#/login'); } },
   /** After sign-in: the page the user originally asked for, if their role may open it. */
   takeNext(u) {
@@ -324,7 +327,8 @@ export const app = {
     if (!badPath) for (const r of routes) { const m = r.re.exec(path); if (m) { match = r; r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); }); break; } }
     if (!match) match = routes.find((r) => r.opts.notFound);
     const { opts } = match;
-    if (opts.roles && (!session.user || !opts.roles.includes(session.user.role))) { if (!session.user) rememberNext(); go(session.user ? this.homeFor(session.user) : '#/login'); return; }
+    // Screens marked `guest` open without an account; anything else asks to register first.
+    if (opts.roles && !(opts.guest && !session.user) && (!session.user || !opts.roles.includes(session.user.role))) { if (!session.user) rememberNext(); go(session.user ? this.homeFor(session.user) : path.startsWith('/app') ? '#/register' : '#/login'); return; }
     if (opts.guestOnly && session.user) { go(this.homeFor(session.user)); return; }
     if (this.view && this.view.unmount) this.view.unmount();
     this.view = match.factory(params);

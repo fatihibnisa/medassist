@@ -1,11 +1,11 @@
 import { diseasesView } from './views/diseases.js';
 import { welcomeView, WELCOMED } from './views/welcome.js';
-import { startApp, route, app, session, refreshSession, globalActions, onAfterRender } from './core.js';
+import { startApp, route, app, inApp, session, refreshSession, globalActions, onAfterRender } from './core.js';
 import './body-map.js'; // registers the <body-map> custom element used by the "Tana xaritasi" picker
 import { notifActions, startNotifications, stopNotifications, drawer } from './ui.js';
 import { startReminders, stopReminders } from './reminders.js';
 import { animateCounts } from './charts.js';
-import { landingView, verifyView, notFoundView, privacyView } from './views/public.js';
+import { verifyView, notFoundView, privacyView } from './views/public.js';
 import { loginView, registerView, resetView } from './views/auth.js';
 import { patientHome, patientHistory, patientNew, patientDetail, patientProfile, findDoctors, conditionPicker, doctorPage, patientVisits, patientMeds, patientNearby } from './views/patient.js';
 import { doctorHome, doctorWorkspace, doctorVisits, doctorSchedule, doctorStats, doctorProfile } from './views/doctor.js';
@@ -19,9 +19,11 @@ onAfterRender(animateCounts);
 window.addEventListener('hashchange', () => { drawer.open = false; });
 
 const P = ['PATIENT'], D = ['DOCTOR'], A = ['ADMIN'], PD = ['PATIENT', 'DOCTOR'], ALL = ['PATIENT', 'DOCTOR', 'ADMIN'];
-// Installed app (APK or "Add to Home Screen"): skip the marketing page and open on sign-in or the user's home.
-const inApp = navigator.userAgent.includes('MedAssistApp') || matchMedia('(display-mode: standalone)').matches;
-route('/', () => landingView());
+const G = { roles: P, guest: true }; // open to visitors who have not registered yet
+if (inApp) document.documentElement.classList.add('in-app');
+// There is no marketing page: "/" goes straight to the home screen.
+route('/', () => ({ title: '', html: () => '', mount: () => location.replace(app.homeFor(session.user)) }));
+route('/', () => (inApp ? { title: '', html: () => '', mount: () => location.replace(app.homeFor(session.user)) } : landingView()));
 route('/welcome', () => welcomeView());
 route('/privacy', () => privacyView());
 route('/verify', (p) => verifyView(p));
@@ -33,14 +35,14 @@ route('/notifications', () => notificationsView(), { roles: ALL });
 route('/support', (p) => supportView(p), { roles: PD });
 route('/support/:id', (p) => supportDetail(p), { roles: PD });
 
-route('/app', () => patientHome(), { roles: P });
+route('/app', () => patientHome(), G);
 route('/app/history', () => patientHistory(), { roles: P });
 route('/app/new', (p) => patientNew(p), { roles: P });
 route('/app/c/:id', (p) => patientDetail(p), { roles: P });
-route('/app/diseases', () => diseasesView(), { roles: P });
-route('/app/doctors', (p) => findDoctors(p), { roles: P });
-route('/app/doctors/condition', () => conditionPicker(), { roles: P });
-route('/app/doctor/:id', (p) => doctorPage(p), { roles: P });
+route('/app/diseases', () => diseasesView(), G);
+route('/app/doctors', (p) => findDoctors(p), G);
+route('/app/doctors/condition', () => conditionPicker(), G);
+route('/app/doctor/:id', (p) => doctorPage(p), G);
 route('/app/visits', () => patientVisits(), { roles: P });
 route('/app/meds', () => patientMeds({}), { roles: P });
 route('/app/meds/:section', (p) => patientMeds(p), { roles: P });
@@ -81,7 +83,6 @@ route('/404', () => notFoundView(), { notFound: true });
   const phone = inApp || matchMedia('(max-width: 960px)').matches;
   let welcomed = false; try { welcomed = !!localStorage.getItem(WELCOMED); } catch { welcomed = true; }
   if (phone && !welcomed && ['', '#', '#/', '#/login', '#/app'].includes(location.hash)) location.replace('#/welcome');
-  else if (inApp && ['', '#', '#/'].includes(location.hash)) location.replace('#/login');
   await app.navigate();
   // On localhost (active development) a cached service worker causes more confusion than it's worth —
   // drop any previously-registered one so every reload is guaranteed to hit the real server.

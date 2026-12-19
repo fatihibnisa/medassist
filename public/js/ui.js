@@ -193,26 +193,29 @@ const profileHref = { PATIENT: '#/app/profile', DOCTOR: '#/doctor/profile', ADMI
 
 /** Wraps page content in the authenticated app shell. opts: {title, subtitle, back, actions, active} */
 export function shell(content, opts = {}) {
-  const u = session.user; if (!u) return content;
+  // A visitor browsing the patient screens gets the same frame, with "Kirish" instead of the account.
+  const guest = !session.user && location.hash.startsWith('#/app');
+  const u = session.user || (guest ? { role: 'PATIENT', fullName: t('Mehmon') } : null); if (!u) return content;
   const nav = NAV[u.role] || [];
   const active = opts.active || ('#' + (location.hash.slice(1).split('?')[0] || '/'));
   const isOn = (href) => active === href;
   const me = '<button class="me" data-act="go" data-to="' + profileHref[u.role] + '">' + avatar(u, { size: 40 }) + '<span class="grow"><span class="b sm ellipsis">' + esc(u.fullName) + '</span><span class="xs faint">' + esc(t(roleName[u.role])) + (u.doctor ? ' · ' + esc(t(u.doctor.specialty)) : '') + '</span>' + (u.doctor ? presencePill(u.doctor.presence) : '') + '</span></button>';
   const side = '<aside class="sidebar glass" aria-label="' + esc(t('Asosiy menyu')) + '">' + logo() + '<nav class="navlist">' +
     nav.map(([href, ic, label], i) => '<button class="navlink" style="--d:' + i + '" data-act="go" data-to="' + href + '"' + (isOn(href) ? ' aria-current="page"' : '') + '>' + icon(ic, 20) + '<span>' + esc(t(label)) + '</span></button>').join('') +
-    '</nav><div class="side-foot">' + langSwitch('sm') + '<div class="row nw" style="gap:8px">' + me + '<button class="icon-btn" data-act="logout" aria-label="' + esc(t('Chiqish')) + '" title="' + esc(t('Chiqish')) + '">' + icon('out', 18) + '</button></div></div>' + ornament('side-orn') + '</aside>';
+    '</nav><div class="side-foot">' + langSwitch('sm') + '<div class="row nw" style="gap:8px">' + me + '<button class="icon-btn"' + (guest ? ' hidden' : '') + ' data-act="logout" aria-label="' + esc(t('Chiqish')) + '" title="' + esc(t('Chiqish')) + '">' + icon('out', 18) + '</button></div></div>' + ornament('side-orn') + '</aside>';
   const tabs = nav.filter((n) => n[4]);
   const tabbar = '<nav class="tabbar glass" aria-label="' + esc(t('Pastki menyu')) + '">' + tabs.map(([href, ic, label, short, kind]) => kind === 'fab'
     ? '<button class="fab" data-act="go" data-to="' + href + '" aria-label="' + esc(t(label)) + '">' + icon('plus', 26, 2.6) + '</button>'
     : '<button data-act="go" data-to="' + href + '"' + (isOn(href) ? ' aria-current="page"' : '') + '>' + icon(ic, 22) + '<span>' + esc(t(short)) + '</span></button>').join('') + '</nav>';
   const drawerHtml = drawer.open ? '<div class="overlay" data-act="menuClose"></div><aside class="drawer glass" role="dialog" aria-label="' + esc(t('Menyu')) + '"><div class="row between">' + logo() + '<button class="icon-btn" data-act="menuClose" aria-label="' + esc(t('Yopish')) + '">' + icon('x', 18) + '</button></div>' +
     '<nav class="navlist">' + nav.map(([href, ic, label], i) => '<button class="navlink" style="--d:' + i + '" data-act="menuGo" data-to="' + href + '"' + (isOn(href) ? ' aria-current="page"' : '') + '>' + icon(ic, 20) + '<span>' + esc(t(label)) + '</span></button>').join('') + '</nav>' +
-    '<div class="side-foot">' + langSwitch() + '<div class="row nw" style="gap:8px">' + me + '<button class="icon-btn" data-act="logout" aria-label="' + esc(t('Chiqish')) + '">' + icon('out', 18) + '</button></div></div></aside>' : '';
-  const meBtn = opts.home ? '<button class="home-me" data-act="go" data-to="' + profileHref[u.role] + '" aria-label="' + esc(t('Profil')) + '">' + avatar(u, { size: 38 }) + '</button>' : '';
+    '<div class="side-foot">' + langSwitch() + '<div class="row nw" style="gap:8px">' + me + '<button class="icon-btn"' + (guest ? ' hidden' : '') + ' data-act="logout" aria-label="' + esc(t('Chiqish')) + '">' + icon('out', 18) + '</button></div></div></aside>' : '';
+  const meBtn = opts.home ? '<button class="home-me" data-act="go" data-to="' + profileHref[u.role] + '" aria-label="' + esc(t('Profil')) + '">' + (guest ? '<span class="avatar" style="width:38px;height:38px">' + icon('user', 20) + '</span>' : avatar(u, { size: 38 })) + '</button>' : '';
   const top = '<header class="topbar">' + (opts.home ? '<span class="home-logo">' + logo() + '</span>' : '') + '<button class="icon-btn hide-desktop-flex" data-act="menuToggle" aria-label="' + esc(t('Menyu')) + '" aria-expanded="' + drawer.open + '">' + icon('menu', 20) + '</button>' + (opts.back ? backBtn(opts.back) : '') +
     '<div class="title"><h1>' + esc(opts.title || '') + '</h1>' + (opts.subtitle ? '<p class="muted sm">' + opts.subtitle + '</p>' : '') + '</div>' + (opts.actions || '') +
     '<span class="hide-sm-inline">' + langSwitch('sm top-lang') + '</span>' +
-    '<div style="position:relative"><button class="icon-btn" data-act="notifToggle" aria-label="' + esc(t('Bildirishnomalar')) + (notif.unread ? ', ' + notif.unread : '') + '" aria-expanded="' + notif.open + '">' + icon('bell', 20) + (notif.unread ? '<span class="badge-dot">' + (notif.unread > 9 ? '9+' : notif.unread) + '</span>' : '') + '</button>' + notifPanel() + '</div>' +
+    (guest ? '<a class="btn btn-primary btn-sm guest-in" href="#/login">' + esc(t('Kirish')) + '</a>' : '') +
+    '<div style="position:relative"' + (guest ? ' hidden' : '') + '><button class="icon-btn" data-act="notifToggle" aria-label="' + esc(t('Bildirishnomalar')) + (notif.unread ? ', ' + notif.unread : '') + '" aria-expanded="' + notif.open + '">' + icon('bell', 20) + (notif.unread ? '<span class="badge-dot">' + (notif.unread > 9 ? '9+' : notif.unread) + '</span>' : '') + '</button>' + notifPanel() + '</div>' +
     '<button class="icon-btn theme-btn" data-act="theme" aria-label="' + esc(t('Mavzuni almashtirish')) + '">' + icon(document.documentElement.getAttribute('data-theme') === 'dark' ? 'sun' : 'moon', 20) + '</button>' + meBtn + '</header>';
   return '<div class="mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="shell role-' + u.role.toLowerCase() + (opts.home ? ' is-home' : '') + (opts.back ? ' has-back' : '') + (opts.noTabs ? ' no-tabs' : '') + '">' + side + '<main class="main" id="main">' + top + '<div class="page">' + content + '</div></main>' + tabbar + drawerHtml + '</div>';
 }

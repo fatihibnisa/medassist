@@ -1,107 +1,15 @@
 import { privacy, privacyHtml } from '../privacy.js';
-import { esc, icon, logo, logoMark, session, app, api, theme, fmtDay, fmtDate, errMsg, spinner, t, langSwitch, toast } from '../core.js';
-import { shell, bodyMap, ornament, ikat } from '../ui.js';
+import { esc, icon, logo, session, app, api, theme, fmtDay, fmtDate, errMsg, spinner, t, langSwitch, toast } from '../core.js';
+import { shell, ornament, ikat } from '../ui.js';
 import { openScanner, scanImageFile, codeFromScan } from './common.js';
-
-const install = { prompt: null };
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); install.prompt = e; app.queue(); });
 
 const mesh = '<div class="mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
 function topnav() {
   const u = session.user;
   return '<div class="topnav"><div class="container"><div class="bar glass">' + logo() +
-    '<nav aria-label="' + esc(t('Sahifa bo‘limlari')) + '"><a href="#/" data-act="scroll" data-to="features">' + esc(t('Imkoniyatlar')) + '</a><a href="#/" data-act="scroll" data-to="how">' + esc(t('Qanday ishlaydi')) + '</a><a href="#/" data-act="scroll" data-to="doctors">' + esc(t('Shifokorlarga')) + '</a><a href="#/" data-act="scroll" data-to="faq">' + esc(t('Savollar')) + '</a></nav>' +
     '<div class="row nw" style="gap:8px">' + langSwitch('sm hide-xs') + '<button class="icon-btn theme-btn" data-act="theme" aria-label="' + esc(t('Mavzuni almashtirish')) + '">' + icon(theme.isDark() ? 'sun' : 'moon', 19) + '</button>' +
     (u ? '<a class="btn btn-primary btn-sm" href="' + app.homeFor(u) + '">' + esc(t('Kabinetga o‘tish')) + '</a>' : '<a class="btn btn-ghost btn-sm" href="#/login">' + esc(t('Kirish')) + '</a><a class="btn btn-primary btn-sm" href="#/register">' + esc(t('Boshlash')) + '</a>') +
     '</div></div></div></div>';
-}
-
-function phoneMock() {
-  return '<div class="stage">' + ornament('hero-orn') +
-    '<div class="float-card glass" style="left:-34px;top:70px"><span class="ic" style="background:var(--mint-soft);color:var(--mint-ink)">' + icon('check', 18, 2.6) + '</span><span>' + esc(t('Javob tayyor')) + '<br><span class="xs faint">Dr. A. Karimov · ' + esc(t('Terapevt')) + '</span></span></div>' +
-    '<div class="float-card glass" style="right:-34px;top:300px;animation-delay:-3s"><span class="ic" style="background:var(--primary-soft);color:var(--primary)">' + icon('alarm', 18) + '</span><span>' + esc(t('Dori vaqti')) + '<br><span class="xs faint">08:00 · Paratsetamol</span></span></div>' +
-    '<div class="float-card glass" style="left:-30px;bottom:24px;animation-delay:-1.5s"><span class="ic" style="background:var(--amber-soft);color:var(--amber-ink)">' + icon('star', 18) + '</span><span>' + esc(t('Reyting 4.9')) + '<br><span class="xs faint">' + esc(t('Kardiolog · 15 yil')) + '</span></span></div>' +
-    '<div class="phone" aria-hidden="true"><div class="notch"></div><div class="screen"><div class="mesh-in"></div><div class="inner">' +
-      '<div class="row between nw"><span class="b" style="font-size:15px">' + esc(t('Qayer og‘riyapti?')) + '</span><span class="seg" style="transform:scale(.85);transform-origin:right"><button aria-pressed="true">' + esc(t('Old')) + '</button><button>' + esc(t('Orqa')) + '</button></span></div>' +
-      '<div class="map-stage" style="padding:6px 0">' + bodyMap({ view: 'front', sel: { throat: { pain: 5 }, head: { pain: 3 } }, open: 'throat', width: 118, scan: true }) + '</div>' +
-      '<div class="glass" style="padding:12px;border-radius:18px"><div class="row between nw"><b>' + esc(t('Tomoq')) + '</b><span class="pill" style="background:#F97316;color:#fff">5/10</span></div><div class="xs muted" style="margin-top:4px">' + esc(t('Mos mutaxassis:')) + ' ' + esc(t('LOR')) + '</div>' +
-      '<div class="pain-scale" style="margin-top:10px;gap:3px">' + Array.from({ length: 11 }, (_, i) => '<span style="height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;' + (i === 5 ? 'background:#F97316;color:#fff' : 'background:var(--fill)') + '">' + i + '</span>').join('') + '</div></div>' +
-      '<span class="btn btn-primary btn-block" style="margin-top:auto;min-height:48px">' + esc(t('Davom etish')) + '</span>' +
-    '</div></div></div></div>';
-}
-
-const FEATURES = [
-  ['map', 'Interaktiv tana xaritasi', 'Old va orqa tomondagi 48 ta sohadan og‘riyotgan joyni bosing. Ilova shu sohada nima borligini va qaysi mutaxassis kerakligini tushuntiradi.', 'wide'],
-  ['steth', 'Mos shifokorni tanlash', 'Reyting, tajriba, narx va manzil bo‘yicha shifokor tanlang. Onlayn maslahat oling yoki klinikaga navbatga yoziling.', 'wide'],
-  ['pulse', 'Xavfni darhol aniqlash', 'Qat’iy tibbiy qoidalar shoshilinch belgilarni soniyalarda aniqlaydi va 103 ga qo‘ng‘iroq qilishni tavsiya etadi.'],
-  ['spark', 'Shifokor tasdiqlagan AI', 'AI faqat shifokorga qoralama tayyorlaydi. Siz faqat litsenziyali shifokor tasdiqlagan javobni ko‘rasiz.'],
-  ['alarm', 'Dori eslatmalari', 'Dorixona retseptni tasdiqlagach, ilova dori ichish vaqtlarini o‘zi tuzadi va budilnikdek eslatadi.'],
-  ['qr', 'QR kodli e-retsept', 'Retsept PDF va QR kod bilan keladi. Dorixona uni skanerlab bir zumda tekshiradi.', 'wide'],
-  ['shield', 'Dori xavfsizlik filtri', 'Allergiya, yosh, homiladorlik va sutkalik doza har bir retseptda avtomatik tekshiriladi.', 'wide']
-];
-const STEPS = [
-  ['Joyni belgilang', 'Tana xaritasida og‘riq joyi, darajasi va davomiyligini ko‘rsating.'],
-  ['Mutaxassis tavsiyasi', 'Ilova qaysi shifokorga borish kerakligini aytadi va eng yaxshilarini ko‘rsatadi.'],
-  ['Onlayn yoki klinikada', 'Shifokor bilan chatda maslahatlashing yoki qabulga yoziling.'],
-  ['Retsept va eslatma', 'QR kodli retsept keladi, dori ichish vaqtini ilova eslatadi.']
-];
-const FAQ = [
-  ['MedAssist shifokorning o‘rnini bosadimi?', 'Yo‘q. Har bir tashxis va retseptni litsenziyasi tekshirilgan shifokor qo‘yadi. AI faqat shifokorga yordamchi qoralama tayyorlaydi va bemorga ko‘rsatilmaydi.'],
-  ['Shoshilinch holatda nima qilaman?', 'Ko‘krakda kuchli og‘riq, hushdan ketish, kuchli qon ketish kabi belgilarda ilova darhol 103 ga qo‘ng‘iroq qilishni tavsiya etadi. Bunday holatda ilovaga emas, tez yordamga murojaat qiling.'],
-  ['Ma’lumotlarim kimga ko‘rinadi?', 'Faqat murojaatingizni olgan shifokorga. Administratorlar tibbiy ma’lumotni ko‘rmaydi. Har bir ko‘rish audit jurnaliga yoziladi.'],
-  ['Retseptni dorixonada qanday ko‘rsataman?', 'Telefoningizdagi QR kodni yoki PDF faylni ko‘rsating. Dorixona “Retseptni tekshirish” sahifasida uni skanerlaydi va dori berilganini belgilaydi.'],
-  ['Ilovani telefonga o‘rnatsa bo‘ladimi?', 'Ha. Sayt PWA ilova sifatida ishlaydi: brauzer menyusidan “Bosh ekranga qo‘shish”ni tanlang — ilova kabi ochiladi.']
-];
-
-export function landingView() {
-  return {
-    title: 'Onlayn tibbiy konsultatsiya',
-    html() {
-      const u = session.user;
-      const primary = u ? (u.role === 'PATIENT' ? '#/app/new' : app.homeFor(u)) : '#/register';
-      return mesh + topnav() + '<main class="page enter">' +
-        '<section class="container hero">' +
-          '<div><span class="eyebrow glass"><b>' + esc(t('Yangi')) + '</b>' + esc(t('Shifokor tasdiqlagan onlayn konsultatsiya')) + '</span>' +
-          '<h1>' + esc(t('Og‘riq qayerda — shunchaki ko‘rsating.')) + '</h1>' + ikat() +
-          '<p class="lead">' + esc(t('Tana xaritasida og‘riyotgan joyni belgilang. Ilova mos mutaxassisni tavsiya qiladi, litsenziyali shifokor tashxis qo‘yadi, retsept QR kod bilan keladi va dori vaqtini eslatadi.')) + '</p>' +
-          '<div class="hero-ctas"><a class="btn btn-primary btn-lg" href="' + primary + '">' + esc(t(u && u.role === 'PATIENT' ? 'Yangi murojaat' : u ? 'Kabinetga o‘tish' : 'Murojaat yuborish')) + icon('next', 20, 2.4) + '</a>' +
-          '<a class="btn btn-lg" href="#/verify">' + icon('scan', 20) + esc(t('Retseptni tekshirish')) + '</a></div>' +
-          '<div class="trust"><span>' + icon('shield', 18) + esc(t('Litsenziyali shifokorlar')) + '</span><span>' + icon('lock', 18) + esc(t('Shifrlangan ma’lumot')) + '</span><span>' + icon('alert', 18) + esc(t('103 ogohlantirishi')) + '</span></div></div>' +
-          phoneMock() +
-        '</section>' +
-        '<section class="section container" id="features"><div class="section-head"><h2>' + esc(t('Murojaatdan retseptgacha — bitta ilovada')) + '</h2>' + ikat() + '<p class="muted lg">' + esc(t('Bemor uchun sodda, shifokor uchun tez, dorixona uchun ishonchli.')) + '</p></div>' +
-          '<div class="bento">' + FEATURES.map(([ic, tl, d, w], i) => '<article class="glass feature reveal ' + (w || '') + '" style="--d:' + i + '"><span class="ic">' + icon(ic, 22) + '</span><h3>' + esc(t(tl)) + '</h3><p>' + esc(t(d)) + '</p></article>').join('') + '</div></section>' +
-        '<section class="section container" id="how"><div class="section-head"><h2>' + esc(t('Qanday ishlaydi')) + '</h2>' + ikat() + '<p class="muted lg">' + esc(t('To‘rt qadam. O‘rtacha ikki daqiqa.')) + '</p></div>' +
-          '<div class="steps4">' + STEPS.map(([tl, d], i) => '<article class="glass step reveal" style="--d:' + i + '"><span class="n">' + (i + 1) + '</span><h3>' + esc(t(tl)) + '</h3><p>' + esc(t(d)) + '</p></article>').join('') + '</div></section>' +
-        '<section class="section container" id="doctors"><div class="glass band"><div class="col g20"><span class="eyebrow" style="padding-left:0">' + icon('steth', 18) + esc(t('Shifokorlar uchun')) + '</span><h2>' + esc(t('Bemorlaringizni tartibli navbatda qabul qiling')) + '</h2>' +
-          '<ul class="ticks">' + ['Onlayn va jonli (klinikadagi) navbat bitta joyda', 'Qabul vaqtlarini o‘zingiz belgilaysiz, holatingizni bemorlar ko‘radi', 'Xavotirli bemorlar bosh ekranda birinchi turadi', 'Statistika, reyting va bir bosishda hisobot (CSV)'].map((x) => '<li>' + icon('check', 18, 2.6) + esc(t(x)) + '</li>').join('') + '</ul>' +
-          '<div class="row"><a class="btn btn-primary btn-lg" href="#/register?role=doctor">' + esc(t('Shifokor sifatida qo‘shilish')) + '</a></div></div>' +
-          '<div class="glass" style="padding:18px;border-radius:24px;display:flex;flex-direction:column;gap:10px">' +
-            [['Rustam Q.', '61 · ' + t('Ko‘krak, chap') + ' 7/10', 'RED', 'Shoshilinch'], ['Bobur A.', '52 · ' + t('Bel, chap') + ' 6/10', 'YELLOW', 'O‘rtacha'], ['Dilnoza Y.', '34 · ' + t('Tomoq') + ' 5/10', 'GREEN', 'Yengil']]
-              .map(([n, m, sv, l], i) => '<div class="item qcard ' + sv + ' reveal" style="cursor:default;--d:' + i + '"><div class="row between nw"><b>' + n + '</b><span class="pill ' + sv + '"><span class="dot"></span>' + esc(t(l)) + '</span></div><span class="sm muted">' + esc(m) + '</span></div>').join('') +
-          '</div></div></section>' +
-        '<section class="section container" id="faq" style="max-width:820px"><div class="section-head"><h2>' + esc(t('Ko‘p so‘raladigan savollar')) + '</h2>' + ikat() + '</div><div class="col">' +
-          FAQ.map(([q, a]) => '<details class="glass faq"><summary>' + esc(t(q)) + icon('plus', 20) + '</summary><p>' + esc(t(a)) + '</p></details>').join('') + '</div></section>' +
-        '<section class="section container"><div class="glass cta-band col g20" style="align-items:center">' + ornament('cta-orn') + '<h2>' + esc(t('Sog‘lig‘ingiz haqida savol bormi?')) + '</h2><p class="muted lg" style="max-width:52ch">' + esc(t('Ro‘yxatdan o‘tish bir daqiqa oladi. Telefon raqamingiz SMS kod bilan tasdiqlanadi.')) + '</p>' +
-          '<div class="row center"><a class="btn btn-primary btn-lg" href="' + primary + '">' + esc(t(u ? 'Davom etish' : 'Bepul ro‘yxatdan o‘tish')) + '</a>' +
-          (install.prompt ? '<button class="btn btn-lg" data-act="install">' + icon('install', 20) + esc(t('Ilovani o‘rnatish')) + '</button>' : '<a class="btn btn-lg" href="#/" data-act="scroll" data-to="faq">' + icon('install', 20) + esc(t('Telefonga o‘rnatish')) + '</a>') + '</div></div></section>' +
-        '</main><footer class="site container"><div class="row between"><div class="row">' + logoMark(26) + '<span>© ' + new Date().getFullYear() + ' MedAssist</span>' + langSwitch('sm') + '</div>' +
-        '<span>' + esc(t('Shoshilinch holatda —')) + ' <a href="tel:103"><b>103</b></a>. ' + esc(t('MedAssist tez tibbiy yordam xizmati emas.')) + '</span></div></footer>';
-    },
-    after() { revealOnScroll(); },
-    on: {
-      scroll(el) { const s = document.getElementById(el.dataset.to); if (s) s.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
-      async install() { if (!install.prompt) return; install.prompt.prompt(); await install.prompt.userChoice.catch(() => null); install.prompt = null; app.render(); }
-    }
-  };
-}
-// Landing sections fade up as they enter the viewport.
-let io = null;
-function revealOnScroll() {
-  if (!('IntersectionObserver' in window)) { document.querySelectorAll('.reveal').forEach((e) => e.classList.add('in')); return; }
-  if (io) io.disconnect();
-  io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
-  document.querySelectorAll('.reveal:not(.in)').forEach((e) => io.observe(e));
 }
 
 /* ---------------- privacy policy ---------------- */
