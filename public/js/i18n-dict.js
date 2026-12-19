@@ -1,6 +1,7 @@
 // Translations keyed by the Uzbek (Latin) source string: [uz, ru, en].
 // A key missing here falls back to Uzbek. Keep {placeholders} intact.
 const T = [
+  ["Internet yo‘q. Oxirgi saqlangan ma’lumotlar ko‘rsatilmoqda", "Нет интернета. Показаны последние сохранённые данные", "You are offline. Showing the last saved data"],
   ["18 yoshga to‘lmaganlar uchun ota-ona yoki qonuniy vakil roziligi kerak", "Для лиц младше 18 лет нужно согласие родителя или законного представителя", "Under 18s need the consent of a parent or legal guardian"],
   ["Men ota-ona yoki qonuniy vakilman va roziman", "Я родитель или законный представитель и даю согласие", "I am the parent or legal guardian and I consent"],
   ["Xizmatlar", "Сервисы", "Services"],

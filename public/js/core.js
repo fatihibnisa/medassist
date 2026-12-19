@@ -104,6 +104,21 @@ let refreshing = null;
 const hint = { get: () => { try { return localStorage.getItem('ma-auth') === '1'; } catch { return true; } }, set: (v) => { try { if (v) localStorage.setItem('ma-auth', '1'); else localStorage.removeItem('ma-auth'); } catch { /* private mode */ } } };
 export const markSignedIn = (v) => hint.set(v);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/* ---------------- offline copy ---------------- */
+// What the signed-in user last saw is kept on this device, so it stays readable without internet.
+// The server remains the source of truth; everything here is erased on sign-out.
+const SAVED = 'ma-saved:';
+const saved = {
+  get(k) { try { return JSON.parse(localStorage.getItem(SAVED + k)); } catch { return null; } },
+  put(k, v) { try { localStorage.setItem(SAVED + k, JSON.stringify(v)); } catch { /* storage full or private mode */ } },
+  clear() { try { Object.keys(localStorage).filter((k) => k.startsWith(SAVED)).forEach((k) => localStorage.removeItem(k)); } catch { /* private mode */ } }
+};
+export function setOffline(off) {
+  let el = document.querySelector('.offline-bar');
+  if (!off) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.className = 'offline-bar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  el.textContent = t('Internet yo‘q. Oxirgi saqlangan ma’lumotlar ko‘rsatilmoqda');
+}
 export async function refreshSession(force) {
   if (!force && !hint.get()) return false;
   if (!refreshing) {
@@ -112,10 +127,14 @@ export async function refreshSession(force) {
       let r = await attempt();
       // Another tab may have rotated the token a moment ago — its fresh cookie is already ours, retry once.
       if (r.status === 401) { await wait(400); r = await attempt(); }
-      if (!r.ok) throw new Error('no session');
-      const j = await r.json(); session.token = j.accessToken; session.user = j.user; hint.set(true); return true;
+      if (!r.ok) throw Object.assign(new Error('no session'), { denied: r.status === 401 || r.status === 403 });
+      const j = await r.json(); session.token = j.accessToken; session.user = j.user; hint.set(true); saved.put('user', j.user); return true;
     })()
-      .catch(() => { session.token = null; session.user = null; hint.set(false); return false; })
+      .catch((e) => {
+        // No connection (or a server fault) is not a sign-out: keep showing the saved copy.
+        const user = !e.denied && saved.get('user');
+        if (user) { session.user = user; setOffline(true); return true; }
+        saved.clear(); session.token = null; session.user = null; hint.set(false); return false; })
       .finally(() => { setTimeout(() => { refreshing = null; }, 0); });
   }
   return refreshing;
@@ -130,16 +149,25 @@ export async function api(path, opts = {}) {
     body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined
   });
   const net = (e) => new ApiError(0, e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? t('Server javob bermadi. Birozdan keyin qayta urinib ko‘ring') : t('Internet aloqasi yo‘q. Tarmoqni tekshiring'));
+  const keep = method === 'GET' && !blob && session.user && !path.startsWith('/auth/') ? session.user.id + ':' + path : null;
   let r;
-  try { r = await send(); } catch (e) { throw net(e); }
-  if (r.status === 401 && session.token && !path.startsWith('/auth/')) {
+  try { r = await send(); } catch (e) {
+    const copy = keep && saved.get(keep);
+    if (copy) { setOffline(true); return copy.v; }
+    throw net(e);
+  }
+  setOffline(false);
+  if (r.status === 401 && session.user && !path.startsWith('/auth/')) {
     if (await refreshSession(true)) { try { r = await send(); } catch (e) { throw net(e); } }
     else { app.signedOut(); throw new ApiError(401, t('Sessiya tugadi. Qayta kiring')); }
   }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new ApiError(r.status, tServer(j.message) || t('Xatolik yuz berdi ({n})', { n: r.status }), j.errors); }
   if (blob) return r.blob();
   const ct = r.headers.get('content-type') || '';
-  return ct.includes('json') ? r.json() : null;
+  if (!ct.includes('json')) return null;
+  const data = await r.json();
+  if (keep) saved.put(keep, { v: data });
+  return data;
 }
 function saveBlob(b, filename) {
   const url = URL.createObjectURL(b);
@@ -273,7 +301,7 @@ export const onAfterRender = (fn) => afterRender.push(fn);
 export const app = {
   root: null, view: null, renderQueued: false, depth: 0,
   homeFor(u) { return !u ? '#/' : u.role === 'PATIENT' ? '#/app' : u.role === 'DOCTOR' ? '#/doctor' : '#/admin'; },
-  signedOut() { session.token = null; session.user = null; hint.set(false); if (!/^#\/(login|register|reset|verify|$)/.test(location.hash || '#/')) { rememberNext(); go('#/login'); } },
+  signedOut() { session.token = null; session.user = null; hint.set(false); saved.clear(); if (!/^#\/(login|register|reset|verify|$)/.test(location.hash || '#/')) { rememberNext(); go('#/login'); } },
   /** After sign-in: the page the user originally asked for, if their role may open it. */
   takeNext(u) {
     let next = null; try { next = sessionStorage.getItem('ma-next'); sessionStorage.removeItem('ma-next'); } catch { /* private mode */ }
@@ -349,7 +377,7 @@ export const globalActions = {
   back: (el) => { if (app.depth > 1 && el.dataset.hist !== 'no') history.back(); else go(el.dataset.to || app.homeFor(session.user)); },
   lang: (el) => { setLang(el.dataset.v); document.title = (app.view && app.view.title ? t(app.view.title) + ' — ' : '') + 'MedAssist'; app.render(); },
   pwToggle: (el) => { const id = el.dataset.for; if (revealed.has(id)) revealed.delete(id); else revealed.add(id); const inp = document.getElementById(id); if (inp) { inp.type = revealed.has(id) ? 'text' : 'password'; inp.focus(); } el.innerHTML = icon(revealed.has(id) ? 'eyeOff' : 'eye', 19); el.setAttribute('aria-label', t(revealed.has(id) ? 'Parolni yashirish' : 'Parolni ko‘rsatish')); el.setAttribute('aria-pressed', String(revealed.has(id))); },
-  async logout() { try { await api('/auth/logout', { method: 'POST' }); } catch { /* ignore */ } session.token = null; session.user = null; hint.set(false); revealed.clear(); go('#/'); }
+  async logout() { try { await api('/auth/logout', { method: 'POST' }); } catch { /* ignore */ } session.token = null; session.user = null; hint.set(false); saved.clear(); revealed.clear(); go('#/'); }
 };
 export function startApp(root) {
   app.root = root;
@@ -381,6 +409,8 @@ export function startApp(root) {
     onBind(e);
   });
   window.addEventListener('hashchange', () => app.navigate());
+  window.addEventListener('offline', () => setOffline(true));
+  window.addEventListener('online', async () => { setOffline(false); if (session.user) await refreshSession(true); app.navigate(); });
 }
 
 /* ---------------- polling helper ---------------- */

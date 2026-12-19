@@ -658,3 +658,6 @@ button.me .grow > span:not(.presence) { display: block; }
 /* privacy policy */
 .policy h3 { font-size: 15px; margin: 14px 0 4px; }
 details.policy > summary { cursor: pointer; font-weight: 700; color: var(--primary); min-height: 32px; }
+
+/* shown while the app reads its saved copy */
+.offline-bar { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); z-index: 200; padding: 7px 12px; border-radius: 12px; background: #B45309; color: #fff; font-size: 12px; text-align: center; pointer-events: none; }

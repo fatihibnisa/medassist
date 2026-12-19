@@ -8,7 +8,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
 import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -18,10 +17,10 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.EditText;
 
-/** Full-screen shell around the MedAssist web app. The server address is asked once and can be changed when it stops answering. */
+/** Full-screen shell around the MedAssist web app. */
 public class MainActivity extends Activity {
+    private static final String SERVER = "https://medassist.medassist.workers.dev";
     private static final int FILE_REQUEST = 1;
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -51,7 +50,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) askAddress();
+                if (request.isForMainFrame()) offerRetry(request.getUrl().toString());
             }
         });
 
@@ -84,32 +83,22 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (address().isEmpty()) askAddress(); else web.loadUrl(address());
+        web.loadUrl(SERVER);
     }
-
-    private String address() { return getPreferences(MODE_PRIVATE).getString("server", ""); }
 
     private boolean isServer(Uri url) {
-        String host = Uri.parse(address()).getHost();
-        return host != null && "https".equals(url.getScheme()) && host.equals(url.getHost());
+        return "https".equals(url.getScheme()) && Uri.parse(SERVER).getHost().equals(url.getHost());
     }
 
-    private void askAddress() {
+    private void offerRetry(String url) {
         if (asking || isFinishing()) return;
         asking = true;
-        final EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setHint("https://...");
-        input.setText(address());
         new AlertDialog.Builder(this)
-            .setTitle("Server manzili")
-            .setView(input)
+            .setTitle("Internet aloqasi yo‘q")
+            .setMessage("Internetni yoqib, qayta urinib ko‘ring.")
             .setCancelable(false)
-            .setPositiveButton("Ulanish", (dialog, which) -> {
+            .setPositiveButton("Qayta urinish", (dialog, which) -> {
                 asking = false;
-                String url = input.getText().toString().trim();
-                if (!url.startsWith("https://")) url = "https://" + url.replaceFirst("^http://", "");
-                getPreferences(MODE_PRIVATE).edit().putString("server", url).apply();
                 web.loadUrl(url);
             })
             .show();
