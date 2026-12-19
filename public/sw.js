@@ -1,5 +1,5 @@
 // MedAssist service worker: caches the app shell for fast loads / offline start. API calls are never cached.
-const CACHE = 'medassist-v16';
+const CACHE = 'medassist-v18';
 const SHELL = ['/', '/index.html', '/css/app.css', '/css/app2.css', '/js/app.js', '/js/core.js', '/js/ui.js', '/js/i18n.js', '/js/privacy.js', '/js/i18n-dict.js', '/js/charts.js', '/js/reminders.js', '/js/body-map.js', '/js/body-3d.js', '/js/views/diseases.js', '/js/diseases-data.js', '/vendor/jsQR.js', '/manifest.webmanifest', '/shared/clinical.js',
   '/js/views/public.js', '/js/views/auth.js', '/js/views/patient.js', '/js/views/doctor.js', '/js/views/admin.js', '/js/views/common.js', '/icons/icon-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });

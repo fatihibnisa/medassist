@@ -879,3 +879,52 @@ html { background: var(--canvas); }
 .organ-sheet { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 91; max-width: 640px; margin: 0 auto; max-height: 68vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 24px; border: 1px solid var(--glass-border); background: var(--glass-strong); box-shadow: var(--frost-shadow); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: blur(28px) saturate(1.8); }
 .organ-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--glass-border); background: var(--glass); color: var(--ink); font: inherit; cursor: pointer; flex: none; }
 .organ-row b { font-size: 14px; } .organ-row span { font-size: 12.5px; color: var(--ink-3); }
+
+/* ---- clearer glass: see-through panes, vivid colour behind, a light edge and a sheen ---- */
+:root:not([data-theme="dark"]) {
+  --glass: rgba(255, 255, 255, 0.26); --glass-strong: rgba(255, 255, 255, 0.46); --glass-solid: rgba(255, 255, 255, 0.34); --glass-border: rgba(255, 255, 255, 0.95);
+  --fill: rgba(255, 255, 255, 0.34); --field: rgba(255, 255, 255, 0.36); --line: rgba(255, 255, 255, 0.75);
+  --ink-3: #35406a;
+  --backdrop:
+    radial-gradient(circle at 12% 10%, #5b86ff 0 9%, transparent 30%), radial-gradient(circle at 92% 24%, #19d3bd 0 9%, transparent 32%),
+    radial-gradient(circle at 8% 52%, #b77bff 0 8%, transparent 30%), radial-gradient(circle at 88% 70%, #ff8fc4 0 8%, transparent 30%),
+    radial-gradient(circle at 26% 92%, #35c6ff 0 10%, transparent 34%), linear-gradient(160deg, #cfdcff, #e8dcff 45%, #d2f4ef);
+}
+:root[data-theme="dark"] {
+  --glass: rgba(150, 175, 255, 0.10); --glass-strong: rgba(30, 42, 80, 0.55); --glass-solid: rgba(150, 175, 255, 0.12); --glass-border: rgba(255, 255, 255, 0.22);
+  --backdrop:
+    radial-gradient(circle at 12% 10%, #3557d6 0 9%, transparent 32%), radial-gradient(circle at 92% 24%, #0d8f80 0 9%, transparent 34%),
+    radial-gradient(circle at 8% 55%, #6b3fc0 0 8%, transparent 32%), radial-gradient(circle at 88% 72%, #a63a74 0 8%, transparent 32%), #0a0f22;
+}
+:root { --frost: blur(14px) saturate(1.9); --frost-shadow: 0 14px 30px -16px rgba(40, 52, 130, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -1px 1px rgba(255, 255, 255, 0.35); }
+:root[data-theme="dark"] { --frost-shadow: 0 16px 34px -18px rgba(0, 0, 0, 0.8), inset 0 1px 1px rgba(255, 255, 255, 0.22); }
+.glass, .card, .m-card, .m-tile, .m-list, .m-search, .m-banner, .item, .quick-tile, .doc-card, .callout, .book-bar, .attach, .anatomy-card, .organ-row, .stat3 div,
+:root:not([data-theme="dark"]) .anatomy-card {
+  background-color: var(--glass);
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0) 45%, rgba(255, 255, 255, 0.10));
+  border: 1px solid var(--glass-border); box-shadow: var(--frost-shadow);
+  -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
+}
+:root[data-theme="dark"] :is(.glass, .card, .m-card, .m-tile, .m-list, .m-search, .m-banner, .item, .quick-tile, .doc-card, .callout, .attach, .organ-row) { background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 45%); }
+.m-banner.warn { background-color: rgba(255, 190, 80, 0.30); }
+.organ-sheet { background: var(--glass-strong); -webkit-backdrop-filter: blur(22px) saturate(2); backdrop-filter: blur(22px) saturate(2); }
+@media (max-width: 960px) {
+  body .glass { background-color: var(--glass); background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 45%); }
+  body .btn:not(.btn-primary):not(.btn-danger):not(.btn-mint):not(.btn-emergency):not(.btn-ghost) { background: var(--glass-strong); border-color: var(--glass-border); }
+}
+
+/* ---- one colour family: blue only (red and amber stay for warnings) ---- */
+:root { --mint: #2F5BEA; --mint-soft: #E9EEFD; --mint-ink: #2448C4; }
+:root:not([data-theme="dark"]) {
+  --backdrop:
+    radial-gradient(circle at 12% 10%, #5b86ff 0 9%, transparent 30%), radial-gradient(circle at 92% 24%, #3f9bff 0 9%, transparent 32%),
+    radial-gradient(circle at 8% 52%, #7ea2ff 0 8%, transparent 30%), radial-gradient(circle at 88% 70%, #4f7bef 0 8%, transparent 30%),
+    radial-gradient(circle at 26% 92%, #6fc3ff 0 10%, transparent 34%), linear-gradient(160deg, #cfdcff, #e2ebff 45%, #d3e6ff);
+}
+:root[data-theme="dark"] {
+  --mint: #8FA9FF; --mint-soft: rgba(143, 169, 255, 0.16); --mint-ink: #C3D2FF;
+  --backdrop:
+    radial-gradient(circle at 12% 10%, #3557d6 0 9%, transparent 32%), radial-gradient(circle at 92% 24%, #1f5fae 0 9%, transparent 34%),
+    radial-gradient(circle at 8% 55%, #27479e 0 8%, transparent 32%), radial-gradient(circle at 88% 72%, #1b3f8f 0 8%, transparent 32%), #0a0f22;
+}
+.m-ic.mint { background: linear-gradient(145deg, #5FB2FF, #1F6FD0); box-shadow: 0 8px 16px -8px rgba(31, 111, 208, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
