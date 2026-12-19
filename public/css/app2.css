@@ -374,7 +374,7 @@ button.me:hover { background: var(--fill-2); }
 
 /* ---------- doctor dashboard ---------- */
 .doc-dash-hero { display: flex; flex-direction: column; gap: 18px; }
-.presence-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#app .presence-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 640px) { .presence-switch { grid-template-columns: 1fr; } }
 .ps { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--glass-strong); cursor: pointer; text-align: left; color: var(--ink); transition: all .22s var(--ease); }
 .ps i { width: 14px; height: 14px; border-radius: 50%; background: var(--ink-3); flex: none; }
@@ -1066,3 +1066,20 @@ img.dev-art { margin: auto -10px -10px auto; width: 108px; height: 108px; object
   body .tabbar button:not(.fab)[aria-current="page"] { padding: 0 12px; min-width: 0; gap: 5px; }
   body .tabbar button:not(.fab)[aria-current="page"] span { text-transform: none; font-size: 12px; }
 }
+
+/* 3D hint sits under the body, never over the head */
+.body3d-hint, .body3d button.body3d-hint { top: auto; bottom: 26px; }
+/* doctor screens look like the patient ones */
+.doc-hero .ai-bot { object-fit: cover; object-position: center top; }
+#app .presence-switch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#app .presence-switch .ps { flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 6px; padding: 12px 4px; min-width: 0; border-radius: 18px; }
+#app .presence-switch .ps small { display: none; }
+#app .presence-switch .ps b { font-size: 13px; }
+#app .presence-switch .ps[aria-checked="true"] { background: radial-gradient(130% 180% at 22% -20%, #7fd4ff 0, #2f8ae8 42%, #1656b8 100%); color: #fff; border-color: transparent; }
+#app .presence-switch .ps[aria-checked="true"] i { background: #fff; }
+.dx-main { padding: 14px 16px; border-radius: 18px; color: #fff; background: linear-gradient(110deg, #1656b8, #2f8ae8); } .dx-pct { font-size: 34px; line-height: 1; }
+/* nothing wider than the phone */
+.col > *, .grid > * { min-width: 0; }
+.grid.keep2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 900px) { .grid.g4.keep2 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.grid.keep2 b { font-size: clamp(20px, 7vw, 30px); overflow-wrap: anywhere; }

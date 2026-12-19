@@ -1264,7 +1264,8 @@ const T = [
   ["Og‘riq joyini belgilang va shifokorga murojaat qiling.", "Отметьте, где болит, и обратитесь к врачу.", "Mark where it hurts and contact a doctor."],
   ["og‘riq", "боль", "pain"],
   ["Holatingiz", "Ваше состояние", "Your condition"],
-  ["Tibbiy kartada kasallik va allergiyangizni yozib qo‘ying.", "Запишите болезни и аллергии в медкарте.", "Note your illnesses and allergies in the medical card."]
+  ["Tibbiy kartada kasallik va allergiyangizni yozib qo‘ying.", "Запишите болезни и аллергии в медкарте.", "Note your illnesses and allergies in the medical card."],
+  ["Oq xalatda, och fonda tushgan rasm qo‘ying — bemorlar shuni ko‘radi.", "Загрузите фото в белом халате на светлом фоне — его видят пациенты.", "Upload a photo in a white coat on a light background — patients see it."]
 ];
 
 export const RU = {};

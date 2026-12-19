@@ -1,5 +1,5 @@
 import { esc, icon, session, app, api, go, toast, errMsg, spinner, fmtDate, fmtDay, fmtTime, fmtDayLong, ago, fmtPhone, fmtSize, fmtMoney, dayKey, sevPill, statusPill, apptPill, presencePill, stars, emergency, skeletons, empty, poller, downloadFile, downloadCsv, openFile, catalog, t, theme, avatar, confirmSheet, promptSheet, PRESENCE_LABEL, APPT_STATUS, SEV_LABEL } from '../core.js';
-import { shell, bodyMap, findStage, sectionHead, idCard, personIllustration } from '../ui.js';
+import { shell, sectionHead, idCard } from '../ui.js';
 import { chatBox, rxCard, securityCard, changePassword, photoBlock, photoActions, accountActions } from './patient.js';
 import { barChart, donut, kpi } from '../charts.js';
 import { SEGMENT_NAMES, PAIN_KINDS, DURATIONS, SYMPTOMS, DANGER_FLAGS, WEEKDAYS, painColor, safetyCheck, interactions, segmentSide, icdTitle, ICD_PATTERN } from '/shared/clinical.js';
@@ -49,9 +49,11 @@ export function doctorHome() {
       const g = gate(); if (g) return g;
       const u = session.user; const d = u.doctor; const st = s.st;
       const hour = new Date().getHours();
-      const hero = '<section class="glass card lg doc-dash-hero"><div class="row nw top" style="gap:18px">' + avatar(u, { size: 72, cls: 'ring' }) + '<div class="grow col g6"><span class="eyebrow-soft">' + esc(t(hour < 12 ? 'Xayrli tong' : hour < 18 ? 'Xayrli kun' : 'Xayrli kech')) + ', Dr. ' + esc(u.fullName.split(' ')[0]) + '</span>' +
-        '<h2>' + esc(t('Bugun {n} bemor sizni kutmoqda', { n: st ? st.today.waiting + st.today.visitsLeft : '…' })) + '</h2><span class="muted sm">' + esc(fmtDayLong(Date.now())) + ' · ' + esc(t(d.specialty)) + '</span></div>' +
-        '<div class="hh-illust sm">' + personIllustration('patient') + '</div></div>' + presenceSwitch(d.presence) + '</section>';
+      const hero = '<section class="ai-hero doc-hero"><img class="ai-bot" src="/img/doctor-hero.jpg" alt=""><div class="ai-text"><small>' + esc(t(hour < 12 ? 'Xayrli tong' : hour < 18 ? 'Xayrli kun' : 'Xayrli kech')) + ', Dr. ' + esc(u.fullName.split(' ')[0]) + '</small>' +
+        '<h2>' + esc(t('Bugun {n} bemor sizni kutmoqda', { n: st ? st.today.waiting + st.today.visitsLeft : '…' })) + '</h2><p>' + esc(t(d.specialty)) + '</p></div></section>' + presenceSwitch(d.presence);
+      const tile = (href, art, label) => '<a class="dev" href="' + href + '"><b>' + esc(t(label)) + '</b><img class="dev-art" src="/img/i-' + art + '.jpg" alt=""></a>';
+      const devs = '<div class="devs">' + tile('#/doctor/queue', 'chat', 'Navbat') + tile('#/doctor/visits', 'visit', 'Qabul') + tile('#/doctor/stats', 'heart', 'Statistika') +
+        tile('#/doctor/done', 'rx', 'Tarix') + tile('#/doctor/schedule', 'meds', 'Ish jadvali') + tile('#/doctor/profile', 'doctors', 'Profil') + '</div>';
       if (!st) return shell('<div class="col g20">' + hero + (s.error ? '<div class="alert err">' + esc(s.error) + '</div>' : skeletons(3)) + '</div>', { title: t('Bosh sahifa') });
       const kpis = '<div class="grid g4 keep2">' + kpi(st.today.waiting, t('Onlayn navbatda'), icon('list', 18), st.today.waiting ? 'tone-blue' : '') + kpi(st.today.visitsLeft, t('Bugungi qabullar (qolgan)'), icon('calendar', 18), '', esc(t('jami {n}', { n: st.today.visits }))) +
         kpi(st.today.diagnoses + st.today.done, t('Bugun yakunlandi'), icon('check', 18), 'tone-mint') + kpi(st.rating.avg ? st.rating.avg.toFixed(1) : '—', t('Reyting'), icon('star', 18), 'tone-amber', esc(t('{n} ta baho', { n: st.rating.count }))) + '</div>';
@@ -65,8 +67,7 @@ export function doctorHome() {
       const chart = '<div class="glass card col">' + sectionHead(t('Ish dinamikasi (30 kun)'), '<a class="sm b" href="#/doctor/stats">' + esc(t('Batafsil')) + '</a>') +
         barChart({ labels: st.daily.map((x) => x.d), series: [{ label: 'Onlayn tashxis', color: 'var(--primary)', values: st.daily.map((x) => x.online) }, { label: 'Klinikadagi qabul', color: 'var(--mint)', values: st.daily.map((x) => x.visits) }], stacked: true, label: t('Ish dinamikasi') }) + '</div>';
       const reviews = '<div class="glass card col">' + sectionHead(t('So‘nggi baholar')) + (st.recentReviews.length ? st.recentReviews.map((r) => '<div class="review"><div class="row between nw"><b class="sm">' + esc(r.author.split(' ')[0]) + '</b>' + stars(r.rating, 13) + '</div>' + (r.comment ? '<p class="sm">' + esc(r.comment) + '</p>' : '') + '<span class="xs faint">' + ago(r.createdAt) + '</span></div>').join('') : '<p class="sm muted">' + esc(t('Hali baho yo‘q.')) + '</p>') + '</div>';
-      const links = '<div class="tiles">' + [['#/doctor/schedule', 'clock', 'Ish jadvali', 'Qabul vaqtlari'], ['#/doctor/stats', 'file', 'Hisobot', 'CSV va chop etish'], ['#/doctor/profile', 'user', 'Profil', 'Narx, manzil, rasm'], ['#/support', 'help', 'Texnik yordam', 'Administratorga yozish']].map(([h, ic, tl, sub], i) => '<a class="glass tile" style="--d:' + i + '" href="' + h + '"><span class="ic">' + icon(ic, 22) + '</span><b>' + esc(t(tl)) + '</b><span class="xs muted">' + esc(t(sub)) + '</span></a>').join('') + '</div>';
-      return shell('<div class="col g20">' + hero + kpis + '<div class="grid g2" style="align-items:start">' + worry + visits + '</div>' + chart + '<div class="grid g2" style="align-items:start">' + reviews + links + '</div></div>', { title: t('Bosh sahifa'), subtitle: 'Dr. ' + esc(u.fullName), home: true });
+      return shell('<div class="col g20">' + hero + devs + kpis + '<div class="grid g2" style="align-items:start">' + worry + visits + '</div>' + chart + '<div class="grid g2" style="align-items:start">' + reviews + '</div></div>', { title: t('Bosh sahifa'), subtitle: 'Dr. ' + esc(u.fullName), home: true });
     },
     on: { ...gateActions, presence: presenceAction },
     async mount() { if (gate()) return; try { await load(); } catch (e) { s.error = errMsg(e); app.render(); } stop = poller(load, 20000); },
@@ -165,9 +166,7 @@ export function doctorWorkspace(params) {
     if (s.tab === 'dx') {
       const dxItems = [{ icd10: d.diagnosis.icd10, title: d.diagnosis.title || icdTitle(d.diagnosis.icd10), confidence: d.diagnosis.confidence }]
         .concat((d.differential || []).map((x) => ({ icd10: x.icd10, title: x.title || icdTitle(x.icd10), confidence: x.confidence })));
-      const segs = (c.segments || []).slice().sort((a, b) => b.pain - a.pain);
-      const findings = segs.length ? dxItems.map((x, i) => ({ code: segs[i % segs.length].code, label: x.title, value: Math.round(x.confidence * 100), tone: i === 0 ? 'info' : ['warn', 'ok'][(i - 1) % 2] })) : [];
-      body = (findings.length ? findStage(bodyMap({ view: s.view || 'front', width: 220, findings }), 'sm') : '') +
+      body = '<div class="dx-main col g6"><span class="xs b">' + esc(t('TASHXIS')) + '</span><b class="dx-pct">' + Math.round(dxItems[0].confidence * 100) + '%</b></div>' +
         '<div class="well col g6"><div class="row between nw"><b>' + esc(d.diagnosis.title || icdTitle(d.diagnosis.icd10)) + '</b><span class="pill">' + esc(d.diagnosis.icd10) + '</span></div>' + conf(d.diagnosis.confidence) + '</div>' +
         (d.differential && d.differential.length ? '<div class="col g6"><span class="xs faint b">' + esc(t('EHTIMOLIY TASHXISLAR')) + '</span>' + d.differential.map((x) => '<div class="well col g6" style="padding:10px 12px"><div class="row between nw sm"><span>' + esc(x.title || icdTitle(x.icd10)) + '</span><span class="faint">' + esc(x.icd10) + '</span></div>' + conf(x.confidence) + '</div>').join('') + '</div>' : '') +
         (d.reasoning ? '<p class="sm"><span class="faint">' + esc(t('Asos:')) + '</span> ' + esc(d.reasoning) + '</p>' : '') +
@@ -476,7 +475,7 @@ export function doctorProfile(params = {}) {
         const rows = DOCTOR_PROFILE_MENU.map(([key, ic, label, sub]) => '<a class="item" href="#/doctor/profile/' + key + '">' + icon(ic, 20) + '<span class="grow"><b>' + esc(t(label)) + '</b><br><span class="sm muted">' + esc(t(sub)) + '</span></span>' + icon('next', 18) + '</a>').join('');
         const validUntil = fmtDay(u0.createdAt + 3 * 365 * 86400000);
         const card = idCard(u, { role: 'doctor', title: t('Shifokor guvohnomasi'), qr: f.qr, fields: [[t('Ixtisosligi'), d.specialty], [t('Litsenziya'), d.licenseNumber], [t('Tajriba'), d.experienceYears ? t('{n} yil', { n: d.experienceYears }) : ''], [t('Amal qiladi'), validUntil]] });
-        return shell('<div class="col g20" style="max-width:640px">' + card + '<div class="glass card lg col g20">' + photoBlock(u, f, false) +
+        return shell('<div class="col g20" style="max-width:640px">' + card + '<div class="glass card lg col g20">' + photoBlock(u, f, false) + '<p class="xs muted">' + esc(t('Oq xalatda, och fonda tushgan rasm qo‘ying — bemorlar shuni ko‘radi.')) + '</p>' +
           '<div class="row" style="gap:8px">' + '<span class="pill ' + ST[d.status][1] + '">' + icon('shield', 13) + esc(t(ST[d.status][0])) + '</span>' + presencePill(d.presence) + '</div></div>' +
           '<div class="col g12">' + rows + '</div></div>', { title: t('Profil'), subtitle: esc(t('Bemorlar ko‘radigan ma’lumotlar')), back: '#/doctor' });
       }
