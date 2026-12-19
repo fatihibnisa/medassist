@@ -3,6 +3,7 @@ import { HttpError, bad, forbidden, notFound, conflict, str, intIn, rateLimit } 
 import { audit, notify, notifyAdmins } from '../auth.js';
 import { userDto, doctorProfile, doctorPublic, DOCTOR_PUBLIC_SQL, requireVerifiedDoctor, ratingOf, photoV, ageFrom, workHours } from '../dto.js';
 import { SEGMENT_CODES, SEGMENT_NAMES } from '../../public/shared/clinical.js';
+import { dayStart, dayKey, weekday, fromYmd, TZ_NAME } from '../time.js';
 
 const DAY = 86400000;
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -13,15 +14,13 @@ const SLOT_SIZES = [10, 15, 20, 30, 45, 60];
 function parseDate(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
   if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const d = new Date(fromYmd(Number(m[1]), Number(m[2]), Number(m[3])));
   return Number.isNaN(d.getTime()) ? null : d;
 }
-const dayStart = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
 /** Bookable slots of one day: work hours split by slot length, minus taken and past slots. */
 export function slotsFor(doctorRow, day) {
-  const wh = workHours(doctorRow.work_hours)[day.getDay()];
+  const wh = workHours(doctorRow.work_hours)[weekday(day.getTime())];
   if (!wh || !wh.on) return [];
   const a = toMin(wh.start), b = toMin(wh.end), step = doctorRow.slot_minutes || 30;
   if (a == null || b == null || b <= a) return [];
@@ -29,8 +28,7 @@ export function slotsFor(doctorRow, day) {
   const taken = new Set(all("SELECT start_at FROM appointments WHERE doctor_id = ? AND start_at >= ? AND start_at < ? AND status != 'CANCELLED'", doctorRow.user_id, base, base + DAY).map((x) => x.start_at));
   const out = [];
   for (let m = a; m + step <= b; m += step) {
-    const d = new Date(day); d.setHours(0, m, 0, 0);
-    const t = d.getTime();
+    const t = base + m * 60000;
     out.push({ startAt: t, endAt: t + step * 60000, free: !taken.has(t) && t > now() + 15 * 60000 });
   }
   return out;
@@ -97,7 +95,7 @@ export default function doctorRoutes(r) {
     const from = parseDate(ctx.query.get('from')) || new Date(dayStart(now()));
     const days = Math.min(14, Math.max(1, Number(ctx.query.get('days')) || 7));
     const out = [];
-    for (let i = 0; i < days; i++) { const day = new Date(from); day.setDate(day.getDate() + i); out.push({ date: dayKey(day.getTime()), weekday: day.getDay(), slots: slotsFor(row, day) }); }
+    for (let i = 0; i < days; i++) { const day = new Date(from.getTime() + i * DAY); out.push({ date: dayKey(day.getTime()), weekday: weekday(day.getTime()), slots: slotsFor(row, day) }); }
     return out;
   });
 
@@ -169,7 +167,7 @@ export default function doctorRoutes(r) {
       id = insert('INSERT INTO appointments (patient_id, doctor_id, start_at, end_at, reason, segments, price, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
         ctx.user.id, row.user_id, slot.startAt, slot.endAt, reason, JSON.stringify(segments), row.price_visit, now(), now());
     } catch (e) { if (/UNIQUE/.test(e.message)) throw conflict('Bu vaqtni hozirgina boshqa bemor band qildi'); throw e; }
-    const when = new Date(slot.startAt).toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const when = new Date(slot.startAt).toLocaleString('uz-UZ', { timeZone: TZ_NAME, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     notify(row.user_id, 'APPOINTMENT', 'Yangi qabulga yozilish: ' + when + (segments.length ? ' · ' + segments.map((c) => SEGMENT_NAMES[c]).join(', ') : ''), '#/doctor/visits');
     audit(ctx, 'APPOINTMENT_BOOK', 'appointment', id, String(row.user_id));
     return apptDto(one('SELECT * FROM appointments WHERE id = ?', id), 'patient');
@@ -184,7 +182,7 @@ export default function doctorRoutes(r) {
     if (a.patient_id !== ctx.user.id) throw forbidden();
     if (a.status !== 'BOOKED') throw bad('Faqat kutilayotgan yozilishni bekor qilish mumkin');
     run("UPDATE appointments SET status = 'CANCELLED', cancelled_by = 'PATIENT', updated_at = ? WHERE id = ?", now(), a.id);
-    notify(a.doctor_id, 'APPOINTMENT', 'Bemor qabulni bekor qildi: ' + new Date(a.start_at).toLocaleString('uz-UZ', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), '#/doctor/visits');
+    notify(a.doctor_id, 'APPOINTMENT', 'Bemor qabulni bekor qildi: ' + new Date(a.start_at).toLocaleString('uz-UZ', { timeZone: TZ_NAME, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }), '#/doctor/visits');
     audit(ctx, 'APPOINTMENT_CANCEL', 'appointment', a.id, 'patient');
     return apptDto(one('SELECT * FROM appointments WHERE id = ?', a.id), 'patient');
   });

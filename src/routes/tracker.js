@@ -2,6 +2,7 @@ import { one, all, run, insert, now } from '../db.js';
 import { bad, forbidden, notFound, intIn } from '../http.js';
 import { audit } from '../auth.js';
 import { doseTimes } from '../../public/shared/clinical.js';
+import { dayStart } from '../time.js';
 
 const DAY = 86400000;
 
@@ -16,16 +17,16 @@ const itemsOf = (rxId) => all(`SELECT i.*, m.name, m.strength, m.form, m.photo_n
 /** Every dose of every item: days × timesPerDay doses, starting from the course start (earlier slots that day are skipped). */
 export function scheduleFor(course, items) {
   const out = [];
-  const start = new Date(course.start_at); start.setHours(0, 0, 0, 0);
+  const start = dayStart(course.start_at);
   for (const it of items) {
     const times = doseTimes(it.times_per_day, course.wake_minute, course.sleep_minute);
     const total = it.duration_days * times.length;
     let count = 0;
     for (let d = 0; count < total && d < it.duration_days + 2; d++) {
-      const day = new Date(start); day.setDate(day.getDate() + d);
+      const day = start + d * DAY;
       for (const t of times) {
         if (count >= total) break;
-        const due = day.getTime() + t * 60000;
+        const due = day + t * 60000;
         if (due < course.start_at - 30 * 60000) continue;
         out.push({ itemId: it.id, dueAt: due });
         count++;

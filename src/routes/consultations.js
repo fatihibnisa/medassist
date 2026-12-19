@@ -1,5 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { saveFile, readStored } from '#platform';
+import { dayStart, yearOf, TZ_NAME } from '../time.js';
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { one, all, run, insert, now, tx, json, specialtyId, medicineRow } from '../db.js';
@@ -88,7 +88,7 @@ export default function consultationRoutes(r) {
     try { name = decodeURIComponent(String(ctx.req.headers['x-file-name'] || name)); } catch { /* keep default */ }
     name = name.replace(/[\\/\u0000-\u001f]/g, '_').slice(0, 120) || 'fayl' + f.ext;
     const stored = crypto.randomBytes(16).toString('hex') + f.ext;
-    fs.writeFileSync(path.join(config.uploadDir, stored), ctx.raw, { mode: 0o640 });
+    saveFile(stored, ctx.raw);
     const id = insert('INSERT INTO attachments (consultation_id, owner_id, kind, original_name, stored_name, mime, size_bytes, created_at) VALUES (?,?,?,?,?,?,?,?)', c.id, ctx.user.id, 'CONSULTATION', name, stored, f.mime, ctx.raw.length, now());
     audit(ctx, 'ATTACHMENT_UPLOAD', 'consultation', c.id, name);
     return { id, name, mime: f.mime, size: ctx.raw.length };
@@ -164,7 +164,7 @@ export default function consultationRoutes(r) {
         (SELECT COUNT(*) FROM diagnoses WHERE doctor_id = ? AND created_at > ?) AS today,
         (SELECT COUNT(*) FROM ai_suggestions WHERE reviewed_by = ? AND review_status = 'APPROVED') AS aiApproved,
         (SELECT COUNT(*) FROM ai_suggestions WHERE reviewed_by = ? AND review_status IN ('APPROVED','MODIFIED','REJECTED')) AS aiReviewed`,
-      ctx.user.id, new Date().setHours(0, 0, 0, 0), ctx.user.id, ctx.user.id);
+      ctx.user.id, dayStart(now()), ctx.user.id, ctx.user.id);
     return { items: rows.map(listItem), stats };
   });
 
@@ -248,7 +248,7 @@ export default function consultationRoutes(r) {
       let rxRow = null;
       if (items.length) {
         let number, code;
-        do { number = 'RX-' + new Date().getFullYear() + '-' + String(crypto.randomInt(100000, 1000000)); } while (one('SELECT id FROM prescriptions WHERE number = ?', number));
+        do { number = 'RX-' + yearOf() + '-' + String(crypto.randomInt(100000, 1000000)); } while (one('SELECT id FROM prescriptions WHERE number = ?', number));
         const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
         do { code = Array.from({ length: 8 }, () => A[crypto.randomInt(0, A.length)]).join(''); } while (one('SELECT id FROM prescriptions WHERE verify_code = ?', code));
         const rxId = insert('INSERT INTO prescriptions (diagnosis_id, consultation_id, doctor_id, number, verify_code, issued_at, valid_until) VALUES (?,?,?,?,?,?,?)',
@@ -294,8 +294,8 @@ export default function consultationRoutes(r) {
     let patientPhoto = null;
     const photoRow = one('SELECT stored_name, mime FROM user_photos WHERE user_id = ?', c.patient_id);
     if (photoRow) {
-      const file = path.join(config.uploadDir, photoRow.stored_name);
-      if (fs.existsSync(file)) patientPhoto = { bytes: fs.readFileSync(file), mime: photoRow.mime };
+      const bytes = readStored(photoRow.stored_name);
+      if (bytes) patientPhoto = { bytes, mime: photoRow.mime };
     }
     const buf = await prescriptionPdf({
       number: rx.number, code: rx.verify_code, issuedAt: rx.issued_at, validUntil: rx.valid_until, status: rx.status,
@@ -338,7 +338,7 @@ export default function consultationRoutes(r) {
     if (!rx) throw notFound('Retsept topilmadi');
     const dto = prescriptionDto(rx);
     if (dto.status !== 'ACTIVE') throw bad('Retsept amalda emas: ' + (dto.status === 'CANCELLED' ? 'bekor qilingan' : 'muddati o‘tgan'));
-    if (rx.dispensed_at) throw conflict('Bu retsept bo‘yicha dori allaqachon berilgan: ' + new Date(rx.dispensed_at).toLocaleString('uz-UZ'));
+    if (rx.dispensed_at) throw conflict('Bu retsept bo‘yicha dori allaqachon berilgan: ' + new Date(rx.dispensed_at).toLocaleString('uz-UZ', { timeZone: TZ_NAME }));
     const pharmacy = str(ctx.body.pharmacy, { min: 2, max: 120, field: 'Dorixona nomi', required: true });
     run('UPDATE prescriptions SET dispensed_at = ?, dispensed_by = ? WHERE id = ? AND dispensed_at IS NULL', now(), pharmacy, rx.id);
     const c = one('SELECT patient_id FROM consultations WHERE id = ?', rx.consultation_id);

@@ -3,8 +3,9 @@ import { one, all, json, medicineRow } from './db.js';
 import { forbidden, notFound, HttpError } from './http.js';
 import { qrSvg } from './documents.js';
 import { DEFAULT_WORK_HOURS } from '../public/shared/clinical.js';
+import { yearOf } from './time.js';
 
-export const YEAR = () => new Date().getFullYear();
+export const YEAR = () => yearOf();
 export const ageFrom = (birthYear) => (birthYear ? YEAR() - Number(birthYear) : null);
 export const verifyUrl = (code) => config.publicUrl + '/#/verify/' + code;
 export const mask = (n) => String(n || '').split(/\s+/).filter(Boolean).map((w) => w[0] + '***').join(' ');

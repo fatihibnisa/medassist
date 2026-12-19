@@ -6,6 +6,9 @@
   "type": "module",
   "main": "server.js",
   "engines": { "node": ">=22.5" },
+  "imports": {
+    "#platform": { "workerd": "./src/platform/workers.js", "default": "./src/platform/node.js" }
+  },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch server.js",

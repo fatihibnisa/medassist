@@ -1,0 +1,12 @@
+// Cloudflare Workers: npx wrangler deploy
+{
+  "name": "medassist",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "durable_objects": { "bindings": [{ "name": "DB", "class_name": "MedAssist" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MedAssist"] }],
+  "vars": { "NODE_ENV": "production", "SMS_PROVIDER": "console", "AI_ENABLED": "false", "DEMO_SEED": "false" },
+  "observability": { "enabled": true }
+}

@@ -1,5 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { saveFile } from '#platform';
+import { yearOf } from '../time.js';
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { one, all, run, insert, now, tx } from '../db.js';
@@ -13,7 +13,7 @@ const BLOOD = ['O(I)+', 'O(I)−', 'A(II)+', 'A(II)−', 'B(III)+', 'B(III)−',
 
 function patientProfileInput(p) {
   p = p || {};
-  const year = new Date().getFullYear();
+  const year = yearOf();
   const birthYear = intIn(p.birthYear, 1900, year, 'Tug‘ilgan yil');
   const gender = p.gender === 'F' ? 'F' : p.gender === 'M' ? 'M' : null;
   if (!gender) throw bad('Jinsni tanlang');
@@ -54,7 +54,7 @@ export default function authRoutes(r) {
     if (role === 'PATIENT') {
       prof = patientProfileInput(b.patient);
       // Only the birth year is stored, so anyone turning 18 or older this year counts as an adult.
-      minor = new Date().getFullYear() - prof.birthYear < 18;
+      minor = yearOf() - prof.birthYear < 18;
       if (minor && b.patient.guardianConsent !== true) throw bad('18 yoshga to‘lmaganlar uchun ota-ona yoki qonuniy vakil roziligi kerak');
     }
     else {
@@ -166,7 +166,7 @@ export default function authRoutes(r) {
     const f = detectFile(ctx.raw);
     const name = str(decodeURIComponent(String(ctx.req.headers['x-file-name'] || 'litsenziya')), { max: 120, field: 'Fayl nomi' }) || 'litsenziya';
     const stored = crypto.randomBytes(16).toString('hex') + f.ext;
-    fs.writeFileSync(path.join(config.uploadDir, stored), ctx.raw, { mode: 0o640 });
+    saveFile(stored, ctx.raw);
     const id = insert('INSERT INTO attachments (owner_id, kind, original_name, stored_name, mime, size_bytes, created_at) VALUES (?,?,?,?,?,?,?)', ctx.user.id, 'LICENSE', name, stored, f.mime, ctx.raw.length, now());
     run('UPDATE doctor_profiles SET license_file_id = ? WHERE user_id = ?', id, ctx.user.id);
     audit(ctx, 'LICENSE_UPLOAD', 'attachment', id);

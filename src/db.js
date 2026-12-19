@@ -1,9 +1,8 @@
-import { DatabaseSync } from 'node:sqlite';
+import { openDatabase } from '#platform';
 import { config } from './config.js';
 import { MEDICINES, SPECIALTIES } from '../public/shared/clinical.js';
 
-export const db = new DatabaseSync(config.dbFile);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL;');
+export const db = openDatabase(config);
 
 const norm = (params) => params.map((v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v));
 const cache = new Map();
@@ -19,9 +18,7 @@ let depth = 0;
 export function tx(fn) {
   if (depth > 0) return fn();
   depth++;
-  db.exec('BEGIN IMMEDIATE');
-  try { const r = fn(); db.exec('COMMIT'); return r; }
-  catch (e) { try { db.exec('ROLLBACK'); } catch (_) { /* ignore */ } throw e; }
+  try { return db.transaction(fn); }
   finally { depth--; }
 }
 export const json = (v, d) => { if (v == null) return d; try { return JSON.parse(v); } catch { return d; } };

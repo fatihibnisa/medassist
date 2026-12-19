@@ -1,8 +1,8 @@
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const QRCode = require('../vendor/qrcode/index.cjs');
-const QRLevel = require('../vendor/qrcode/QRErrorCorrectLevel.cjs');
-const { PDFDocument, StandardFonts, rgb, degrees } = require('../vendor/pdf-lib.min.cjs');
+import QRCode from '../vendor/qrcode/index.cjs';
+import QRLevel from '../vendor/qrcode/QRErrorCorrectLevel.cjs';
+import pdfLib from '../vendor/pdf-lib.min.cjs';
+import { clinicDate } from './time.js';
+const { PDFDocument, StandardFonts, rgb, degrees } = pdfLib;
 
 export function qrMatrix(text) {
   const q = new QRCode(-1, QRLevel.M);
@@ -23,7 +23,7 @@ export function qrSvg(text, label = 'Retsept QR kodi') {
 const ascii = (s) => String(s == null ? '' : s)
   .replace(/[‘’ʻʼ`]/g, "'").replace(/[“”«»„]/g, '"').replace(/[–—−]/g, '-').replace(/·/g, '-').replace(/№/g, 'No.').replace(/°/g, ' ')
   .replace(/[^\x20-\x7E\n]/g, '');
-const fmtDay = (t) => { const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear(); };
+const fmtDay = (t) => { const d = clinicDate(t); return String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0') + '.' + d.getUTCFullYear(); };
 
 /** One character of `text` per circle point, rotated to follow the curve. side: 'top' reads left-to-right
  * over the top of the circle; 'bottom' reads left-to-right under the bottom (not upside down). */

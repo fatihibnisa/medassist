@@ -1,5 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { saveFile, removeStored } from '#platform';
+import { dayStart, dayKey, fromYmd } from '../time.js';
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { one, all, run, insert, now, json, medicineRow } from '../db.js';
@@ -11,16 +11,14 @@ import { detectFile } from './files.js';
 import { ICD10, SPECIALTIES } from '../../public/shared/clinical.js';
 
 const DAY = 86400000;
-const dayStart = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const dayKey = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-const parseDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null; };
+const parseDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); return m ? new Date(fromYmd(Number(m[1]), Number(m[2]), Number(m[3]))) : null; };
 const count = (sql, ...p) => one(sql, ...p).n;
 const group = (sql, ...p) => Object.fromEntries(all(sql, ...p).map((x) => [x.k, x.n]));
 const dailySeries = (sql, since, days, ...p) => {
   const m = new Map(all(sql, since, ...p).map((x) => [x.d, x.n]));
   return Array.from({ length: days }, (_, i) => { const k = dayKey(since + i * DAY); return { d: k, n: m.get(k) || 0 }; });
 };
-const DAY_SQL = (table, col, extra = '') => `SELECT strftime('%Y-%m-%d', ${col} / 1000, 'unixepoch', 'localtime') AS d, COUNT(*) AS n FROM ${table} WHERE ${col} >= ? ${extra} GROUP BY d`;
+const DAY_SQL = (table, col, extra = '') => `SELECT strftime('%Y-%m-%d', ${col} / 1000, 'unixepoch', '+5 hours') AS d, COUNT(*) AS n FROM ${table} WHERE ${col} >= ? ${extra} GROUP BY d`;
 
 /** Things an administrator should look at today. Each rule is cheap SQL over existing tables. */
 function anomalies() {
@@ -279,8 +277,8 @@ export default function adminRoutes(r) {
     if (!f.mime.startsWith('image/')) throw bad('Rasm jpg yoki png bo‘lishi kerak');
     if (ctx.raw.length > 3 * 1048576) throw bad('Rasm 3 MB dan oshmasin');
     const stored = 'med-' + crypto.randomBytes(12).toString('hex') + f.ext;
-    fs.writeFileSync(path.join(config.uploadDir, stored), ctx.raw, { mode: 0o640 });
-    if (m.photo_name) fs.rm(path.join(config.uploadDir, m.photo_name), { force: true }, () => {});
+    saveFile(stored, ctx.raw);
+    if (m.photo_name) removeStored(m.photo_name);
     run('UPDATE medicines SET photo_name = ?, photo_mime = ?, photo_updated_at = ? WHERE id = ?', stored, f.mime, now(), id);
     audit(ctx, 'MEDICINE_PHOTO', 'medicine', id, m.name);
     return medicineRow(one('SELECT * FROM medicines WHERE id = ?', id));
@@ -290,7 +288,7 @@ export default function adminRoutes(r) {
     const id = Number(ctx.params.id);
     const m = one('SELECT * FROM medicines WHERE id = ?', id);
     if (!m) throw notFound('Dori topilmadi');
-    if (m.photo_name) fs.rm(path.join(config.uploadDir, m.photo_name), { force: true }, () => {});
+    if (m.photo_name) removeStored(m.photo_name);
     run('UPDATE medicines SET photo_name = NULL, photo_mime = NULL, photo_updated_at = NULL WHERE id = ?', id);
     audit(ctx, 'MEDICINE_PHOTO_DELETE', 'medicine', id, m.name);
     return medicineRow(one('SELECT * FROM medicines WHERE id = ?', id));

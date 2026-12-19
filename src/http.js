@@ -44,6 +44,8 @@ export function createRouter(prefix) {
 
 /* ---------- request helpers ---------- */
 export function readBody(req, limit) {
+  // The Workers adapter has already read the whole body.
+  if (req.rawBody !== undefined) return req.rawBody.length > limit ? Promise.reject(new HttpError(413, 'So‘rov hajmi juda katta')) : Promise.resolve(req.rawBody);
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
     req.on('data', (c) => {
@@ -105,15 +107,19 @@ export function sendError(res, status, message, errors) {
 const buckets = new Map();
 export function rateLimit(key, max, windowMs) {
   const t = Date.now();
+  sweep(t);
+  sweep(t);
   const arr = (buckets.get(key) || []).filter((x) => t - x < windowMs);
   if (arr.length >= max) { buckets.set(key, arr); return false; }
   arr.push(t); buckets.set(key, arr);
   return true;
 }
-setInterval(() => {
-  const t = Date.now();
+let sweptAt = 0;
+function sweep(t) {
+  if (t - sweptAt < 600000) return;
+  sweptAt = t;
   for (const [k, arr] of buckets) { const keep = arr.filter((x) => t - x < 3600000); if (keep.length) buckets.set(k, keep); else buckets.delete(k); }
-}, 600000).unref();
+}
 
 /* ---------- static files ---------- */
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -152,10 +158,13 @@ export function serveStatic(req, res, pathname) {
 /* ---------- SEO: index with the real domain, robots.txt, sitemap.xml ---------- */
 const attr = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let indexCache = null;
+export function fillIndex(html) {
+  const verify = config.googleVerification ? '<meta name="google-site-verification" content="' + attr(config.googleVerification) + '">' : '';
+  return html.replace(/%PUBLIC_URL%/g, attr(config.publicUrl)).replace('%GOOGLE_VERIFY%', verify);
+}
 export function sendIndex(req, res, status = 200) {
   if (!indexCache || !config.isProd) {
-    const verify = config.googleVerification ? '<meta name="google-site-verification" content="' + attr(config.googleVerification) + '">' : '';
-    indexCache = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8').replace(/%PUBLIC_URL%/g, attr(config.publicUrl)).replace('%GOOGLE_VERIFY%', verify);
+    indexCache = fillIndex(fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8'));
   }
   res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Length': Buffer.byteLength(indexCache) });
   res.end(req.method === 'HEAD' ? undefined : indexCache);

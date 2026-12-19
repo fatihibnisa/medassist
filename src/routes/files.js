@@ -1,5 +1,4 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { saveFile, removeStored, hasStored, sendStored } from '#platform';
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { one, run, now } from '../db.js';
@@ -35,18 +34,18 @@ export default function fileRoutes(r) {
     if (!f.mime.startsWith('image/')) throw bad('Rasm jpg yoki png bo‘lishi kerak');
     if (ctx.raw.length > 3 * 1048576) throw bad('Rasm 3 MB dan oshmasin');
     const stored = 'photo-' + crypto.randomBytes(12).toString('hex') + f.ext;
-    fs.writeFileSync(path.join(config.uploadDir, stored), ctx.raw, { mode: 0o640 });
+    saveFile(stored, ctx.raw);
     const old = one('SELECT stored_name FROM user_photos WHERE user_id = ?', ctx.user.id);
     run('INSERT INTO user_photos (user_id, stored_name, mime, size_bytes, updated_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET stored_name = excluded.stored_name, mime = excluded.mime, size_bytes = excluded.size_bytes, updated_at = excluded.updated_at',
       ctx.user.id, stored, f.mime, ctx.raw.length, now());
-    if (old) fs.rm(path.join(config.uploadDir, old.stored_name), { force: true }, () => {});
+    if (old) removeStored(old.stored_name);
     audit(ctx, 'PHOTO_UPLOAD', 'user', ctx.user.id);
     return userDto(ctx.user.id);
   });
 
   r.delete('/me/photo', { auth: true }, (ctx) => {
     const old = one('SELECT stored_name FROM user_photos WHERE user_id = ?', ctx.user.id);
-    if (old) { run('DELETE FROM user_photos WHERE user_id = ?', ctx.user.id); fs.rm(path.join(config.uploadDir, old.stored_name), { force: true }, () => {}); }
+    if (old) { run('DELETE FROM user_photos WHERE user_id = ?', ctx.user.id); removeStored(old.stored_name); }
     return userDto(ctx.user.id);
   });
 
@@ -56,21 +55,19 @@ export default function fileRoutes(r) {
     const p = one('SELECT * FROM user_photos WHERE user_id = ?', id);
     if (!p) throw notFound('Rasm yo‘q');
     if (!canSeePhoto(ctx.user, id)) throw forbidden();
-    const file = path.join(config.uploadDir, p.stored_name);
-    if (!fs.existsSync(file)) throw notFound('Rasm topilmadi');
+    if (!hasStored(p.stored_name)) throw notFound('Rasm topilmadi');
     const isPublic = one('SELECT role FROM users WHERE id = ?', id).role !== 'PATIENT';
     ctx.res.writeHead(200, { 'Content-Type': p.mime, 'Content-Length': p.size_bytes, 'Cache-Control': (isPublic ? 'public' : 'private') + ', max-age=86400', 'Content-Security-Policy': "default-src 'none'; sandbox" });
-    fs.createReadStream(file).pipe(ctx.res);
+    sendStored(ctx.res, p.stored_name);
   });
 
   // Medicine photos are reference images (a box/pack), not patient data — public like a doctor's photo.
   r.get('/medicines/:id/photo', (ctx) => {
     const m = one('SELECT photo_name, photo_mime FROM medicines WHERE id = ?', Number(ctx.params.id));
     if (!m || !m.photo_name) throw notFound('Rasm yo‘q');
-    const file = path.join(config.uploadDir, m.photo_name);
-    if (!fs.existsSync(file)) throw notFound('Rasm topilmadi');
+    if (!hasStored(m.photo_name)) throw notFound('Rasm topilmadi');
     ctx.res.writeHead(200, { 'Content-Type': m.photo_mime, 'Cache-Control': 'public, max-age=86400', 'Content-Security-Policy': "default-src 'none'; sandbox" });
-    fs.createReadStream(file).pipe(ctx.res);
+    sendStored(ctx.res, m.photo_name);
   });
 
   r.get('/attachments/:id', { auth: true }, (ctx) => {
@@ -81,8 +78,7 @@ export default function fileRoutes(r) {
     } else {
       assertCanView(ctx.user, loadConsultation(a.consultation_id));
     }
-    const file = path.join(config.uploadDir, a.stored_name);
-    if (!fs.existsSync(file)) throw notFound('Fayl serverda topilmadi');
+    if (!hasStored(a.stored_name)) throw notFound('Fayl serverda topilmadi');
     const safeName = a.original_name.replace(/[^\w.\-() ]+/g, '_');
     ctx.res.writeHead(200, {
       'Content-Type': a.mime,
@@ -91,6 +87,6 @@ export default function fileRoutes(r) {
       'Cache-Control': 'private, no-store',
       'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
     });
-    fs.createReadStream(file).pipe(ctx.res);
+    sendStored(ctx.res, a.stored_name);
   });
 }

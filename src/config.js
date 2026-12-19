@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { ROOT, isWorker, prepareDirs } from '#platform';
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export { ROOT };
 
 // Minimal .env loader: KEY=VALUE lines, # comments, optional quotes. Real env vars win.
 function loadEnvFile(file) {
@@ -19,7 +19,7 @@ function loadEnvFile(file) {
     if (process.env[key] === undefined) process.env[key] = val;
   }
 }
-loadEnvFile(path.join(ROOT, '.env'));
+if (!isWorker) loadEnvFile(path.join(ROOT, '.env'));
 // Appointment slots and "today" counters follow clinic time, not the container's UTC default.
 if (!process.env.TZ) process.env.TZ = 'Asia/Tashkent';
 
@@ -29,11 +29,12 @@ const int = (k, d) => { const v = Number(env(k, d)); return Number.isFinite(v) ?
 
 const isProd = env('NODE_ENV', 'development') === 'production';
 const dataDir = path.resolve(ROOT, env('DATA_DIR', './data'));
-fs.mkdirSync(path.join(dataDir, 'uploads'), { recursive: true });
+prepareDirs(path.join(dataDir, 'uploads'));
 
 // JWT secret: required in production; generated and persisted in development.
 let jwtSecret = env('JWT_SECRET', '');
-if (!jwtSecret) {
+// On Workers a missing secret is created in storage at start (see cloudflare/worker.js).
+if (!jwtSecret && !isWorker) {
   if (isProd) {
     console.error('[config] JWT_SECRET majburiy (production). .env faylida kamida 32 belgili tasodifiy qiymat bering.');
     process.exit(1);
@@ -42,7 +43,7 @@ if (!jwtSecret) {
   if (!fs.existsSync(f)) fs.writeFileSync(f, crypto.randomBytes(48).toString('hex'), { mode: 0o600 });
   jwtSecret = fs.readFileSync(f, 'utf8').trim();
 }
-if (jwtSecret.length < 32) {
+if (!isWorker && jwtSecret.length < 32) {
   console.error('[config] JWT_SECRET kamida 32 belgi bo‘lishi kerak.');
   process.exit(1);
 }
