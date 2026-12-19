@@ -1,3 +1,4 @@
+import { privacy, privacyHtml } from '../privacy.js';
 import { esc, icon, logo, logoMark, session, app, api, theme, fmtDay, fmtDate, errMsg, spinner, t, langSwitch, toast } from '../core.js';
 import { shell, bodyMap, ornament, ikat, mapStage } from '../ui.js';
 import { openScanner, scanImageFile, codeFromScan } from './common.js';
@@ -101,6 +102,16 @@ function revealOnScroll() {
   if (io) io.disconnect();
   io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
   document.querySelectorAll('.reveal:not(.in)').forEach((e) => io.observe(e));
+}
+
+/* ---------------- privacy policy ---------------- */
+export function privacyView() {
+  return {
+    title: privacy().title,
+    html() {
+      return mesh + topnav() + '<main class="container page enter"><article class="glass card col g12 policy"><h1>' + privacy().title + '</h1>' + privacyHtml() + '</article></main>';
+    }
+  };
 }
 
 /* ---------------- 404 ---------------- */

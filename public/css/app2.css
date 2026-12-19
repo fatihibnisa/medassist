@@ -571,3 +571,90 @@ button.me:hover { background: var(--fill-2); }
 /* ---------- heading-order fixes: keep visual size after html-tag promotions ---------- */
 .profile-name { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; margin: 0; }
 .finder h2.finder-title, .ws-queue h2.queue-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; margin: 0; }
+
+/* ---------- phone app look (phones and the Android APK) ---------- */
+@media (max-width: 960px) {
+  html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+  .topbar, .tabbar, .drawer, .btn, .icon-btn, .navlink { -webkit-user-select: none; user-select: none; }
+  /* app bar: full width, flat, title first */
+  .topbar { min-height: 60px; margin-bottom: 14px; }
+  .topbar h1 { font-size: 19px; }
+  /* bottom navigation docked to the screen edge, active item in a pill */
+  .tabbar { left: 0; right: 0; bottom: 0; border-radius: 24px 24px 0 0; border-width: 1px 0 0; padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--glass-solid); box-shadow: 0 -8px 24px -16px rgba(11, 21, 48, 0.35); }
+  .tabbar button { gap: 4px; min-height: 56px; }
+  .tabbar button:not(.fab) svg { box-sizing: content-box; padding: 4px 16px; border-radius: 999px; transition: background .2s; }
+  .tabbar button:not(.fab)[aria-current="page"] svg { background: var(--primary-soft); }
+  .tabbar .fab { width: 60px; height: 60px; border-radius: 22px; margin: -26px 6px 0; border: 4px solid var(--glass-solid); }
+  /* thumb-sized buttons that answer to a press instead of a hover */
+  .btn { min-height: 52px; border-radius: 16px; font-size: 15.5px; }
+  .btn-lg { min-height: 58px; border-radius: 20px; font-size: 16.5px; }
+  .btn-sm { min-height: 40px; border-radius: 999px; font-size: 13.5px; }
+  .btn-primary:hover, .icon-btn:hover { transform: none; }
+  .btn:not([disabled]):active { transform: scale(.97); filter: brightness(.95); }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; }
+  .input { min-height: 54px; border-radius: 16px; }
+  .input-group { border-radius: 16px; }
+  .card { padding: 18px; border-radius: 22px; }
+  .card.tight { padding: 14px; border-radius: 18px; }
+  .toast-host { top: auto; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); width: calc(100% - 32px); }
+}
+@media (max-width: 560px) {
+  /* the sign-in card must fit the screen: let its column shrink and its header wrap */
+  .auth-wrap { grid-template-columns: minmax(0, 1fr); }
+  .auth-main, .auth-card { min-width: 0; max-width: 100%; }
+  .auth-card > .row.nw:first-child { flex-wrap: wrap; row-gap: 12px; }
+}
+@media (max-width: 560px) { .card .row > .btn.btn-lg { flex: 1 1 100%; } }
+
+/* ---------- native surfaces: solid, flat, edge to edge (no web "glass" effects on phones) ---------- */
+@media (max-width: 960px) {
+  body { background: var(--canvas); }
+  .mesh, .orn { display: none !important; }
+  .glass { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--glass-solid); border-color: transparent; box-shadow: 0 1px 2px rgba(11, 21, 48, 0.06); }
+  .btn.glass, .btn:not(.btn-primary):not(.btn-danger):not(.btn-mint):not(.btn-emergency):not(.btn-ghost) { background: var(--primary-soft); border-color: transparent; color: var(--ink); }
+  .btn-primary { background: var(--primary); box-shadow: none; }
+  .btn-primary::after { display: none; }
+  .topbar { background: var(--canvas); backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 0; }
+  .topbar .icon-btn { background: transparent; border-color: transparent; }
+  .tabbar { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+  .tabbar .fab { background: var(--primary); box-shadow: none; }
+  .navlink:hover { transform: none; }
+}
+@media (max-width: 560px) {
+  /* sign-in and registration are full screens, not a floating card */
+  .auth-main { align-items: stretch; padding: 0; }
+  .auth-card { max-width: none; min-height: 100dvh; border: 0; border-radius: 0; box-shadow: none; background: var(--canvas); justify-content: flex-start; padding: 16px 20px 32px; }
+}
+@media (max-width: 560px) {
+  /* inner screens: just "back" and a one-line title, like a native app bar (the tab bar stays for navigation) */
+  .topbar [data-act="menuToggle"]:has(+ .icon-btn) { display: none; }
+  .topbar .title h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .title h1 ~ * { font-size: 12px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+}
+
+/* ---------- phone home screen: compact status card + shortcut grid ---------- */
+.quick { display: none; }
+@media (max-width: 960px) {
+  .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 6px; }
+  .quick-tile { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 700; color: var(--ink-2); text-align: center; text-decoration: none; overflow-wrap: anywhere; }
+  .quick-ic { width: 60px; height: 60px; border-radius: 20px; display: flex; align-items: center; justify-content: center; transition: transform .15s; }
+  .quick-tile:active .quick-ic { transform: scale(.92); }
+  .quick-ic.blue { background: var(--primary-soft); color: var(--primary); }
+  .quick-ic.violet { background: rgba(124, 92, 255, 0.16); color: #8B72FF; }
+  .quick-ic.mint { background: var(--mint-soft); color: var(--mint); }
+  .quick-ic.coral { background: var(--coral-soft); color: var(--coral); }
+  .quick-ic.amber { background: var(--amber-soft); color: var(--amber); }
+  .home .health-hero .hh-illust, .home .health-hero svg.ecg, .home .health-hero .ecg { display: none; }
+  .home .health-hero .row > a.btn:not(.btn-primary) { display: none; }
+}
+
+/* side menu: the profile button is styled wherever it appears, and lists scroll without a visible bar */
+button.me { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 18px; background: var(--fill); }
+button.me .grow { min-width: 0; }
+button.me .grow > span:not(.presence) { display: block; }
+.navlist { scrollbar-width: none; }
+.navlist::-webkit-scrollbar { display: none; }
+
+/* privacy policy */
+.policy h3 { font-size: 15px; margin: 14px 0 4px; }
+details.policy > summary { cursor: pointer; font-weight: 700; color: var(--primary); min-height: 32px; }

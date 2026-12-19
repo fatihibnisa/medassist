@@ -50,7 +50,13 @@ export default function authRoutes(r) {
     const password = validPassword(b.password);
     const fullName = str(b.fullName, { min: 3, max: 120, field: 'F.I.Sh.', required: true });
     let prof = null, doc = null;
-    if (role === 'PATIENT') prof = patientProfileInput(b.patient);
+    let minor = false;
+    if (role === 'PATIENT') {
+      prof = patientProfileInput(b.patient);
+      // Only the birth year is stored, so anyone turning 18 or older this year counts as an adult.
+      minor = new Date().getFullYear() - prof.birthYear < 18;
+      if (minor && b.patient.guardianConsent !== true) throw bad('18 yoshga to‘lmaganlar uchun ota-ona yoki qonuniy vakil roziligi kerak');
+    }
     else {
       const d = b.doctor || {};
       const spec = one('SELECT id FROM specialties WHERE id = ?', Number(d.specialtyId));
@@ -71,6 +77,7 @@ export default function authRoutes(r) {
     });
     ctx.user = { id, role };
     audit(ctx, 'REGISTER', 'user', id, role);
+    if (minor) audit(ctx, 'GUARDIAN_CONSENT', 'user', id, role);
     const accessToken = issueSession(ctx, { id, role });
     return { accessToken, user: userDto(id) };
   }, { status: 201 });

@@ -61,7 +61,12 @@ export function patientHome() {
       // Bosh sahifa qisqa: faqat tana holati va (bo‘lsa) yaqin qabul. Qolgan hammasi o‘z bo‘limida (Shifokorlar, Dorilar, Profil...).
       const upcoming = (s.visits || []).filter((a) => ['BOOKED', 'ARRIVED', 'IN_PROGRESS'].includes(a.status) && a.endAt > Date.now()).sort((a, b) => a.startAt - b.startAt);
       const visitCard = upcoming.length ? '<div class="glass card col">' + sectionHead(t('Yaqin qabul'), '<a class="sm b" href="#/app/visits">' + esc(t('Barchasi')) + '</a>') + upcoming.slice(0, 3).map(visitMini).join('') + '</div>' : '';
-      return shell('<div class="col g20 home">' + hero + visitCard + (s.error ? '<div class="alert err">' + esc(s.error) + '</div>' : '') + '</div>',
+      // Phone app: a grid of shortcuts under the status card (hidden on wide screens, which have the sidebar).
+      const tiles = '<nav class="quick" aria-label="' + esc(t('Xizmatlar')) + '">' + [
+        ['#/app/doctors', 'steth', 'Shifokorlar', 'blue'], ['#/app/visits', 'calendar', 'Qabullarim', 'violet'], ['#/app/meds', 'pill', 'Dorilar', 'mint'], ['#/app/nearby', 'pin', 'Dorixonalar', 'coral'],
+        ['#/app/history', 'list', 'Murojaatlarim', 'amber'], ['#/verify', 'scan', 'Tekshirish', 'blue'], ['#/notifications', 'bell', 'Xabarlar', 'violet'], ['#/support', 'help', 'Yordam', 'mint']
+      ].map(([href, ic, label, tone]) => '<a class="quick-tile" href="' + href + '"><span class="quick-ic ' + tone + '">' + icon(ic, 24) + '</span><span>' + esc(t(label)) + '</span></a>').join('') + '</nav>';
+      return shell('<div class="col g20 home">' + hero + tiles + visitCard + (s.error ? '<div class="alert err">' + esc(s.error) + '</div>' : '') + '</div>',
         { title: t('Bosh sahifa'), subtitle: esc(fmtDayLong(Date.now())) });
     },
     async mount() {

@@ -1,6 +1,10 @@
 // Translations keyed by the Uzbek (Latin) source string: [uz, ru, en].
 // A key missing here falls back to Uzbek. Keep {placeholders} intact.
 const T = [
+  ["18 yoshga to‘lmaganlar uchun ota-ona yoki qonuniy vakil roziligi kerak", "Для лиц младше 18 лет нужно согласие родителя или законного представителя", "Under 18s need the consent of a parent or legal guardian"],
+  ["Men ota-ona yoki qonuniy vakilman va roziman", "Я родитель или законный представитель и даю согласие", "I am the parent or legal guardian and I consent"],
+  ["Xizmatlar", "Сервисы", "Services"],
+  ["Xabarlar", "Уведомления", "Alerts"],
   ["{day} — boshlanish vaqti", "{day} — время начала", "{day} — start time"],
   ["{day} — tugash vaqti", "{day} — время окончания", "{day} — end time"],
   ["Parollar mos kelmadi", "Пароли не совпадают", "Passwords don’t match"],

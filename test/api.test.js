@@ -476,3 +476,13 @@ test('static + security headers + SPA', async () => {
   const bad = await fetch(BASE + '/consultations', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + S.patientToken }, body: '{bad json' });
   assert.equal(bad.status, 400);
 });
+
+test('a patient under 18 needs guardian consent to register', async () => {
+  const phone = '936660018';
+  const otp = await call('POST', '/auth/otp', { body: { phone, purpose: 'REGISTER' } });
+  const body = { role: 'PATIENT', phone, code: otp.data.devCode, password: 'Parol1234', fullName: 'Yosh Bemor', patient: { birthYear: new Date().getFullYear() - 12, gender: 'M' } };
+  const refused = await call('POST', '/auth/register', { body });
+  assert.equal(refused.status, 400);
+  const ok = await call('POST', '/auth/register', { body: { ...body, patient: { ...body.patient, guardianConsent: true } } });
+  assert.equal(ok.status, 201);
+});

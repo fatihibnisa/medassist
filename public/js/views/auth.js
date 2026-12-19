@@ -1,3 +1,4 @@
+import { privacy, privacyHtml } from '../privacy.js';
 import { esc, icon, logo, session, app, api, go, catalog, errMsg, spinner, theme, markSignedIn, t, pwField, langSwitch } from '../core.js';
 import { bodyMap, ornament, ikat, startNotifications } from '../ui.js';
 import { startReminders } from '../reminders.js';
@@ -46,8 +47,9 @@ export function registerView(params) {
   const s = {
     role: q.get('role') === 'doctor' ? 'DOCTOR' : 'PATIENT', step: 1, phone: '', code: '', devCode: '', resendAt: 0,
     fullName: '', password: '', password2: '', birthYear: '', gender: '', bloodType: '', allergies: '', chronic: '', pregnant: false, address: '',
-    specialtyId: '', licenseNumber: '', experienceYears: '', specialties: [], consent: false, loading: false, error: ''
+    specialtyId: '', licenseNumber: '', experienceYears: '', specialties: [], consent: false, guardianConsent: false, loading: false, error: ''
   };
+  const isMinor = () => s.role === 'PATIENT' && s.birthYear.length === 4 && new Date().getFullYear() - Number(s.birthYear) < 18;
   let timer = null;
   const tick = () => { if (s.resendAt > Date.now()) { clearTimeout(timer); timer = setTimeout(() => { app.render(); tick(); }, 1000); } };
   const sendCode = async () => {
@@ -63,9 +65,10 @@ export function registerView(params) {
   const submit = async () => {
     if (s.password !== s.password2) { s.error = t('Parollar mos kelmadi'); app.render(); return; }
     if (!s.consent) { s.error = t('Davom etish uchun shaxsiy ma’lumotlarni qayta ishlashga rozilik bering'); app.render(); return; }
+    if (isMinor() && !s.guardianConsent) { s.error = t('18 yoshga to‘lmaganlar uchun ota-ona yoki qonuniy vakil roziligi kerak'); app.render(); return; }
     s.loading = true; s.error = ''; app.render();
     const body = { role: s.role, phone: s.phone, code: s.code.trim(), password: s.password, fullName: s.fullName };
-    if (s.role === 'PATIENT') body.patient = { birthYear: Number(s.birthYear), gender: s.gender, bloodType: s.bloodType, allergies: s.allergies, chronic: s.chronic, pregnant: s.pregnant, address: s.address };
+    if (s.role === 'PATIENT') body.patient = { birthYear: Number(s.birthYear), gender: s.gender, bloodType: s.bloodType, allergies: s.allergies, chronic: s.chronic, pregnant: s.pregnant, address: s.address, guardianConsent: isMinor() && s.guardianConsent };
     else body.doctor = { specialtyId: Number(s.specialtyId), licenseNumber: s.licenseNumber, experienceYears: Number(s.experienceYears || 0) };
     try { await enter(await api('/auth/register', { method: 'POST', body })); }
     catch (e) {
@@ -111,12 +114,14 @@ export function registerView(params) {
               '<label class="field"><span>' + esc(t('Tajriba, yil')) + '</span><input class="input" id="experienceYears" data-bind="experienceYears" inputmode="numeric" maxlength="2" value="' + esc(s.experienceYears) + '"></label></div>' +
               '<p class="xs faint">' + esc(t('Ro‘yxatdan o‘tgach, profilda litsenziya nusxasi, rasm, klinika manzili va narxlarni kiritasiz.')) + '</p>') +
           '<label class="check sm"><input type="checkbox" data-bind="consent"' + (s.consent ? ' checked' : '') + '>' + esc(t('Shaxsiy va tibbiy ma’lumotlarimni qayta ishlashga roziman')) + '</label>' +
+          '<details class="policy sm"><summary>' + esc(privacy().title) + '</summary>' + privacyHtml() + '</details>' +
+          (isMinor() ? '<label class="check sm"><input type="checkbox" data-bind="guardianConsent"' + (s.guardianConsent ? ' checked' : '') + '>' + esc(t('Men ota-ona yoki qonuniy vakilman va roziman')) + '</label>' : '') +
           err(s.error) +
           '<button class="btn btn-primary btn-lg btn-block" data-act="submit"' + (s.loading ? ' disabled' : '') + '>' + (s.loading ? spinner() : esc(t('Ro‘yxatdan o‘tish'))) + '</button>';
       }
       return frame(steps + body);
     },
-    bind(k, v) { s[k] = v; if (k === 'birthYear' || k === 'experienceYears') s[k] = String(v).replace(/\D/g, ''); },
+    bind(k, v) { s[k] = v; if (k === 'birthYear' || k === 'experienceYears') s[k] = String(v).replace(/\D/g, ''); if (k === 'birthYear') { if (!isMinor()) s.guardianConsent = false; if (s[k].length === 4) app.render(); } },
     on: {
       role(el) { s.role = el.dataset.v; app.render(); },
       gender(el) { s.gender = el.dataset.v; if (s.gender !== 'F') s.pregnant = false; app.render(); },
