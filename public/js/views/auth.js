@@ -1,6 +1,6 @@
 import { privacy, privacyHtml } from '../privacy.js';
 import { esc, icon, logo, session, app, api, go, catalog, errMsg, spinner, theme, markSignedIn, t, pwField, langSwitch } from '../core.js';
-import { bodyMap, ornament, ikat, startNotifications } from '../ui.js';
+import { bodyMap, ornament, ikat, startNotifications, authArt } from '../ui.js';
 import { startReminders } from '../reminders.js';
 
 const mesh = '<div class="mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
@@ -10,8 +10,9 @@ const side = () => '<aside class="auth-side">' + ornament('auth-orn') + '<div cl
   '<p class="side-tagline">' + esc(t('Og‘riq joyini ko‘rsating — qolganini shifokor hal qiladi.')) + '</p>' + ikat() + '<p class="muted lg">' + esc(t('Litsenziyali shifokorlar, QR kodli elektron retsept va shoshilinch belgilarni darhol aniqlash.')) + '</p></div>' +
   '<p class="xs faint">' + esc(t('Shoshilinch holatda darhol 103 ga qo‘ng‘iroq qiling.')) + '</p></aside>';
 const frame = (inner) => mesh + '<div class="auth-wrap">' + side() + '<main class="auth-main"><div class="glass auth-card col g20 page enter">' +
-  '<div class="row between nw"><a class="icon-btn" href="#/" aria-label="' + esc(t('Bosh sahifa')) + '">' + icon('back', 19) + '</a><span class="hide-desktop">' + logo() + '</span><div class="row nw" style="gap:6px">' + langSwitch('sm') + '<button class="icon-btn" data-act="theme" aria-label="' + esc(t('Mavzuni almashtirish')) + '">' + icon(theme.isDark() ? 'sun' : 'moon', 19) + '</button></div></div>' + inner + '</div></main></div>';
-const phoneInput = (id, val) => '<label class="field"><span>' + esc(t('Telefon raqam')) + '</span><div class="input-group"><span class="prefix">+998</span><input class="input" id="' + id + '" aria-describedby="form-err" data-bind="phone" inputmode="tel" autocomplete="tel-national" placeholder="90 123 45 67" value="' + esc(val) + '" maxlength="14"></div></label>';
+  '<div class="auth-top"><a class="icon-btn" href="#/" aria-label="' + esc(t('Bosh sahifa')) + '">' + icon('back', 20) + '</a><span class="auth-logo">' + logo() + '</span><button class="icon-btn" data-act="theme" aria-label="' + esc(t('Mavzuni almashtirish')) + '">' + icon(theme.isDark() ? 'sun' : 'moon', 19) + '</button></div>' + inner + '<div class="auth-lang">' + langSwitch('sm') + '</div></div></main></div>';
+const phoneInput = (id, val) => '<label class="field"><span>' + esc(t('Telefon raqam')) + '</span><div class="input-group"><span class="prefix"><i class="uz-flag" aria-hidden="true"></i>+998</span><input class="input" id="' + id + '" aria-describedby="form-err" data-bind="phone" inputmode="tel" autocomplete="tel-national" placeholder="90 123 45 67" value="' + esc(val) + '" maxlength="14"><span class="trail">' + icon('phone', 18) + '</span></div></label>';
+const head = (title, sub, art) => (art ? authArt(art) : '') + '<div class="col g6 auth-head"><h1>' + esc(t(title)) + '</h1><p class="muted">' + sub + '</p></div>';
 
 async function enter(r) {
   session.token = r.accessToken; session.user = r.user; markSignedIn(true);
@@ -30,12 +31,12 @@ export function loginView() {
   };
   return {
     title: 'Kirish',
-    html: () => frame('<div class="col g6"><h1>' + esc(t('Xush kelibsiz')) + '</h1><p class="muted">' + esc(t('Telefon raqam va parol bilan kiring.')) + '</p></div>' +
+    html: () => frame(head('Kirish', esc(t('Tizimga kirish uchun ma’lumotlaringizni kiriting')), 'shield') +
       phoneInput('l-phone', s.phone) +
       pwField({ id: 'password', label: t('Parol'), value: s.password, auto: 'current-password', enter: 'submit' }) +
-      err(s.error) +
-      '<button class="btn btn-primary btn-lg btn-block" data-act="submit"' + (s.loading ? ' disabled' : '') + '>' + (s.loading ? spinner() : esc(t('Kirish'))) + '</button>' +
-      '<div class="row between sm"><a href="#/reset">' + esc(t('Parolni unutdingizmi?')) + '</a><a href="#/register" class="b">' + esc(t('Ro‘yxatdan o‘tish')) + '</a></div>'),
+      '<a class="forgot sm" href="#/reset">' + esc(t('Parolni unutdingizmi?')) + '</a>' + err(s.error) +
+      '<button class="btn btn-primary btn-lg btn-block" data-act="submit"' + (s.loading ? ' disabled' : '') + '>' + (s.loading ? spinner() : esc(t('Kirish')) + icon('next', 18, 2.4)) + '</button>' +
+      '<p class="sm muted auth-foot">' + esc(t('Hisobingiz yo‘qmi?')) + ' <a href="#/register" class="b">' + esc(t('Ro‘yxatdan o‘tish')) + '</a></p>'),
     bind(k, v) { s[k] = v; },
     on: { submit }
   };
@@ -83,16 +84,16 @@ export function registerView(params) {
       const steps = '<div class="progress" aria-label="' + esc(t('Qadam {a} / {b}', { a: s.step, b: 3 })) + '">' + [1, 2, 3].map((i) => '<i class="' + (i <= s.step ? 'on' : '') + '"></i>').join('') + '</div>';
       let body = '';
       if (s.step === 1) {
-        body = '<div class="col g6"><h1>' + esc(t('Ro‘yxatdan o‘tish')) + '</h1><p class="muted">' + esc(t('Telefon raqamingizga SMS kod yuboramiz.')) + '</p></div>' +
+        body = head('Ro‘yxatdan o‘tish', esc(t('Telefon raqamingizga SMS kod yuboramiz.'))) +
           '<div class="seg role-seg" role="group" aria-label="' + esc(t('Kim sifatida')) + '"><button data-act="role" data-v="PATIENT" aria-pressed="' + (s.role === 'PATIENT') + '">' + icon('user', 16) + ' ' + esc(t('Bemor')) + '</button><button data-act="role" data-v="DOCTOR" aria-pressed="' + (s.role === 'DOCTOR') + '">' + icon('steth', 16) + ' ' + esc(t('Shifokor')) + '</button></div>' +
           phoneInput('r-phone', s.phone) + err(s.error) +
           '<button class="btn btn-primary btn-lg btn-block" data-act="sendCode"' + (s.loading ? ' disabled' : '') + '>' + (s.loading ? spinner() : esc(t('SMS kod olish'))) + '</button>' +
           '<p class="sm muted" style="text-align:center">' + esc(t('Akkauntingiz bormi?')) + ' <a href="#/login" class="b">' + esc(t('Kirish')) + '</a></p>';
       } else if (s.step === 2) {
         const left = Math.max(0, Math.ceil((s.resendAt - Date.now()) / 1000));
-        body = '<div class="col g6"><h1>' + esc(t('Kodni kiriting')) + '</h1><p class="muted">' + esc(t('+998 {p} raqamiga 6 xonali kod yuborildi. Kod 2 daqiqa amal qiladi.', { p: s.phone })) + '</p></div>' +
+        body = head('SMS kodni tasdiqlash', esc(t('+998 {p} raqamiga 6 xonali kod yuborildi. Kod 2 daqiqa amal qiladi.', { p: s.phone })), 'sms') +
           (s.devCode ? '<div class="alert info">' + icon('spark') + '<div>' + esc(t('Test rejimi: SMS yuborilmadi. Kod —')) + ' <b>' + esc(s.devCode) + '</b></div></div>' : '') +
-          '<input class="input otp" id="code" data-bind="code" data-enter="toDetails" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="' + esc(t('SMS kod')) + '" value="' + esc(s.code) + '">' + err(s.error) +
+          '<div class="otp-wrap"><input class="input otp" id="code" data-bind="code" data-enter="toDetails" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="' + esc(t('SMS kod')) + '" value="' + esc(s.code) + '"></div>' + err(s.error) +
           '<button class="btn btn-primary btn-lg btn-block" data-act="toDetails">' + esc(t('Tasdiqlash')) + '</button>' +
           '<div class="row between sm"><button class="btn btn-ghost btn-sm" data-act="back1">' + icon('back', 16) + esc(t('Raqamni o‘zgartirish')) + '</button>' +
           (left ? '<span class="faint">' + esc(t('Qayta yuborish: {n} s', { n: left })) + '</span>' : '<button class="btn btn-ghost btn-sm" data-act="sendCode">' + esc(t('Qayta yuborish')) + '</button>') + '</div>';
@@ -119,7 +120,7 @@ export function registerView(params) {
           err(s.error) +
           '<button class="btn btn-primary btn-lg btn-block" data-act="submit"' + (s.loading ? ' disabled' : '') + '>' + (s.loading ? spinner() : esc(t('Ro‘yxatdan o‘tish'))) + '</button>';
       }
-      return frame(steps + body);
+      return frame('<div class="step-label sm">' + esc(t('{a}-bosqich', { a: s.step })) + '</div>' + steps + body);
     },
     bind(k, v) { s[k] = v; if (k === 'birthYear' || k === 'experienceYears') s[k] = String(v).replace(/\D/g, ''); if (k === 'birthYear') { if (!isMinor()) s.guardianConsent = false; if (s[k].length === 4) app.render(); } },
     on: {
@@ -143,7 +144,7 @@ export function resetView() {
       return frame('<div class="col g6"><h1>' + esc(t('Parolni tiklash')) + '</h1><p class="muted">' + esc(t(s.step === 1 ? 'Ro‘yxatdan o‘tgan raqamingizni kiriting.' : 'SMS kod va yangi parolni kiriting.')) + '</p></div>' +
         (s.step === 1 ? phoneInput('rs-phone', s.phone) + err(s.error) + '<button class="btn btn-primary btn-lg btn-block" data-act="send"' + (s.loading ? ' disabled' : '') + '>' + (s.loading ? spinner() : esc(t('Kod olish'))) + '</button>'
           : (s.devCode ? '<div class="alert info">' + icon('spark') + '<div>' + esc(t('Test rejimi. Kod —')) + ' <b>' + esc(s.devCode) + '</b></div></div>' : '') +
-            '<input class="input otp" id="code" data-bind="code" inputmode="numeric" maxlength="6" aria-label="' + esc(t('SMS kod')) + '" value="' + esc(s.code) + '">' +
+            '<div class="otp-wrap"><input class="input otp" id="code" data-bind="code" inputmode="numeric" maxlength="6" aria-label="' + esc(t('SMS kod')) + '" value="' + esc(s.code) + '"></div>' +
             pwField({ id: 'password', label: t('Yangi parol'), value: s.password, auto: 'new-password', hint: t('Kamida 8 belgi, harf va raqam bilan') }) +
             pwField({ id: 'password2', label: t('Parolni takrorlang'), value: s.password2, auto: 'new-password' }) + err(s.error) +
             '<button class="btn btn-primary btn-lg btn-block" data-act="save"' + (s.loading ? ' disabled' : '') + '>' + (s.loading ? spinner() : esc(t('Parolni saqlash'))) + '</button>') +

@@ -92,7 +92,9 @@ const P = {
   alarm: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/>',
   navigation: '<path d="m3 11 19-9-9 19-2-8z"/>'
 };
-export const icon = (name, size = 20, sw = 2) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (P[name] || '') + '</svg>';
+const TONED = new Set(['home', 'user', 'bell', 'alert', 'shield', 'chat', 'file', 'lock', 'users', 'pill', 'pin', 'clock', 'calendar', 'eye', 'star', 'camera', 'image', 'building', 'settings', 'help', 'heart', 'lungs', 'kidney', 'brain', 'bone', 'info', 'wallet', 'phone', 'send', 'moon', 'sun', 'spark', 'globe', 'smile', 'search', 'qr', 'list']);
+const tone = (name) => (TONED.has(name) && name !== 'list' && name !== 'qr' ? '<g fill="currentColor" fill-opacity=".16" stroke="none">' + P[name] + '</g>' : '');
+export const icon = (name, size = 20, sw = 1.8) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + tone(name) + (P[name] || '') + '</svg>';
 // Purely decorative — the adjacent "MedAssist" text (or the link's own aria-label) already names the brand.
 export const logoMark = (s = 34) => '<span class="logo-mark" style="width:' + s + 'px;height:' + s + 'px"><svg width="' + Math.round(s * 0.5) + '" height="' + Math.round(s * 0.5) + '" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></span>';
 export const logo = () => '<a class="logo" href="#/" aria-label="' + esc(t('MedAssist bosh sahifa')) + '">' + logoMark() + 'MedAssist</a>';
@@ -282,7 +284,8 @@ export function promptSheet({ title, text = '', label = '', placeholder = '', ok
 /* ---------------- theme ---------------- */
 export const theme = {
   get: () => { try { return localStorage.getItem('ma-theme'); } catch { return null; } },
-  isDark() { const v = this.get(); return v ? v === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; },
+  // Light unless the user picks dark: the app is designed light-first.
+  isDark() { return this.get() === 'dark'; },
   toggle() { const next = this.isDark() ? 'light' : 'dark'; try { localStorage.setItem('ma-theme', next); } catch { /* private mode */ } this.apply(); app.render(); },
   apply() { document.documentElement.setAttribute('data-theme', this.isDark() ? 'dark' : 'light'); const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', this.isDark() ? '#060A16' : '#F2F6FC'); }
 };
@@ -456,7 +459,7 @@ export function pager(pg) {
 /** Password input with a show/hide toggle. */
 export function pwField({ id, label, value = '', auto = 'current-password', bind, hint: h = '', enter = '' }) {
   const shown = revealed.has(id);
-  return '<label class="field"><span>' + esc(label) + '</span><div class="pw-wrap"><input class="input" id="' + id + '" type="' + (shown ? 'text' : 'password') + '" data-bind="' + (bind || id) + '"' + (enter ? ' data-enter="' + enter + '"' : '') + ' autocomplete="' + auto + '" value="' + esc(value) + '">' +
+  return '<label class="field"><span>' + esc(label) + '</span><div class="pw-wrap"><span class="lead">' + icon('lock', 18) + '</span><input class="input" id="' + id + '" type="' + (shown ? 'text' : 'password') + '" data-bind="' + (bind || id) + '"' + (enter ? ' data-enter="' + enter + '"' : '') + ' autocomplete="' + auto + '" value="' + esc(value) + '">' +
     '<button type="button" class="pw-eye" data-act="pwToggle" data-for="' + id + '" aria-pressed="' + shown + '" aria-label="' + esc(t(shown ? 'Parolni yashirish' : 'Parolni ko‘rsatish')) + '">' + icon(shown ? 'eyeOff' : 'eye', 19) + '</button></div>' + (h ? '<small>' + esc(h) + '</small>' : '') + '</label>';
 }
 export const langSwitch = (cls = '') => '<div class="seg lang-seg ' + cls + '" role="group" aria-label="' + esc(t('Til')) + '">' + LANGS.map(([k, s, full]) => '<button data-act="lang" data-v="' + k + '" aria-pressed="' + (lang() === k) + '" title="' + full + '">' + s + '</button>').join('') + '</div>';

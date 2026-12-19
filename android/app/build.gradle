@@ -7,11 +7,20 @@ android {
         applicationId 'uz.medassist.app'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+// The web interface (public/) is packed into the APK, so screens open from the phone's own memory.
+def webAssets = layout.buildDirectory.dir('generated/webAssets')
+tasks.register('copyWeb', Sync) {
+    from rootProject.file('../public')
+    into webAssets.map { it.dir('web') }
+}
+android.sourceSets.main.assets.srcDir webAssets.get().asFile
+preBuild.dependsOn 'copyWeb'

@@ -14,6 +14,17 @@ export function ornament(cls = '') {
 /** Thin ikat-like band in the national palette, used under headings. */
 export const ikat = () => '<i class="ikat" aria-hidden="true"></i>';
 
+/* ---------------- sign-in artwork ---------------- */
+export function authArt(kind) {
+  const sms = '<rect x="46" y="14" width="68" height="112" rx="14" fill="#fff" stroke="#2F5BEA" stroke-width="4"/><path d="M70 22h20" stroke="#2F5BEA" stroke-width="4" stroke-linecap="round"/>' +
+    '<rect x="58" y="52" width="60" height="42" rx="8" fill="#DCE6FF" stroke="#2F5BEA" stroke-width="3"/><path d="m60 56 28 21 28-21" fill="none" stroke="#2F5BEA" stroke-width="3"/>' +
+    '<circle cx="112" cy="98" r="16" fill="#0FA896"/><path d="M105 98l5 5 9-10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+  const shield = '<path d="M80 18l42 15v32c0 30-20 49-42 59-22-10-42-29-42-59V33z" fill="#DCE6FF" stroke="#2F5BEA" stroke-width="4" stroke-linejoin="round"/>' +
+    '<path d="M72 46h16v14h14v16H88v14H72V76H58V60h14z" fill="#0FA896"/>' +
+    '<path d="M30 46c-10 4-12 24-4 38s18 16 24 30c5 13 26 16 38 8s16-18 30-24" fill="none" stroke="#2F5BEA" stroke-width="4" stroke-linecap="round"/><circle cx="124" cy="94" r="10" fill="#fff" stroke="#2F5BEA" stroke-width="4"/>';
+  return '<svg class="auth-art" viewBox="0 0 160 140" aria-hidden="true"><ellipse cx="80" cy="72" rx="70" ry="64" fill="#EEF3FF"/>' + (kind === 'sms' ? sms : shield) + '</svg>';
+}
+
 /* ---------------- body map ---------------- */
 // sel: { code: {pain} } · act: action for clickable segments · open: highlighted code
 // mode 'healthy': untouched segments glow mint ("everything is fine"), affected ones show pain colours.
@@ -199,12 +210,13 @@ export function shell(content, opts = {}) {
   const drawerHtml = drawer.open ? '<div class="overlay" data-act="menuClose"></div><aside class="drawer glass" role="dialog" aria-label="' + esc(t('Menyu')) + '"><div class="row between">' + logo() + '<button class="icon-btn" data-act="menuClose" aria-label="' + esc(t('Yopish')) + '">' + icon('x', 18) + '</button></div>' +
     '<nav class="navlist">' + nav.map(([href, ic, label], i) => '<button class="navlink" style="--d:' + i + '" data-act="menuGo" data-to="' + href + '"' + (isOn(href) ? ' aria-current="page"' : '') + '>' + icon(ic, 20) + '<span>' + esc(t(label)) + '</span></button>').join('') + '</nav>' +
     '<div class="side-foot">' + langSwitch() + '<div class="row nw" style="gap:8px">' + me + '<button class="icon-btn" data-act="logout" aria-label="' + esc(t('Chiqish')) + '">' + icon('out', 18) + '</button></div></div></aside>' : '';
-  const top = '<header class="topbar">' + '<button class="icon-btn hide-desktop-flex" data-act="menuToggle" aria-label="' + esc(t('Menyu')) + '" aria-expanded="' + drawer.open + '">' + icon('menu', 20) + '</button>' + (opts.back ? backBtn(opts.back) : '') +
+  const meBtn = opts.home ? '<button class="home-me" data-act="go" data-to="' + profileHref[u.role] + '" aria-label="' + esc(t('Profil')) + '">' + avatar(u, { size: 38 }) + '</button>' : '';
+  const top = '<header class="topbar">' + (opts.home ? '<span class="home-logo">' + logo() + '</span>' : '') + '<button class="icon-btn hide-desktop-flex" data-act="menuToggle" aria-label="' + esc(t('Menyu')) + '" aria-expanded="' + drawer.open + '">' + icon('menu', 20) + '</button>' + (opts.back ? backBtn(opts.back) : '') +
     '<div class="title"><h1>' + esc(opts.title || '') + '</h1>' + (opts.subtitle ? '<p class="muted sm">' + opts.subtitle + '</p>' : '') + '</div>' + (opts.actions || '') +
     '<span class="hide-sm-inline">' + langSwitch('sm top-lang') + '</span>' +
     '<div style="position:relative"><button class="icon-btn" data-act="notifToggle" aria-label="' + esc(t('Bildirishnomalar')) + (notif.unread ? ', ' + notif.unread : '') + '" aria-expanded="' + notif.open + '">' + icon('bell', 20) + (notif.unread ? '<span class="badge-dot">' + (notif.unread > 9 ? '9+' : notif.unread) + '</span>' : '') + '</button>' + notifPanel() + '</div>' +
-    '<button class="icon-btn" data-act="theme" aria-label="' + esc(t('Mavzuni almashtirish')) + '">' + icon(document.documentElement.getAttribute('data-theme') === 'dark' ? 'sun' : 'moon', 20) + '</button></header>';
-  return '<div class="mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="shell">' + side + '<main class="main" id="main">' + top + '<div class="page">' + content + '</div></main>' + tabbar + drawerHtml + '</div>';
+    '<button class="icon-btn theme-btn" data-act="theme" aria-label="' + esc(t('Mavzuni almashtirish')) + '">' + icon(document.documentElement.getAttribute('data-theme') === 'dark' ? 'sun' : 'moon', 20) + '</button>' + meBtn + '</header>';
+  return '<div class="mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="shell role-' + u.role.toLowerCase() + (opts.home ? ' is-home' : '') + (opts.back ? ' has-back' : '') + (opts.noTabs ? ' no-tabs' : '') + '">' + side + '<main class="main" id="main">' + top + '<div class="page">' + content + '</div></main>' + tabbar + drawerHtml + '</div>';
 }
 
 /** Section header with the ikat accent. */

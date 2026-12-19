@@ -9,6 +9,7 @@
  * Hodisa:    map.addEventListener('change', (e) => console.log(e.detail.value))
  * Atributlar: view="front|back|organs"  readonly  no-list  no-controls  callouts="auto|on|off"  theme="light|dark"
  */
+import { mount3d } from './body-3d.js';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ======================= MA’LUMOTLAR ======================= */
@@ -431,6 +432,7 @@ class BodyMap extends HTMLElement {
     }
     const focusCode = this.shadowRoot.activeElement && this.shadowRoot.activeElement.dataset ? this.shadowRoot.activeElement.dataset.code : null;
     this.shadowRoot.innerHTML = h;
+    mount3d(this.shadowRoot.querySelector('.stage'), { view, sel, onPick: (code) => this._onClick({ target: { closest: () => ({ dataset: { act: 'seg', code } }) } }) });
     if (focusCode && !this._open) { const n = this.shadowRoot.querySelector('path[data-code="' + focusCode + '"]'); if (n) n.focus(); }
   }
 }

@@ -14,14 +14,38 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Full-screen shell around the MedAssist web app. */
 public class MainActivity extends Activity {
     private static final String SERVER = "https://medassist.medassist.workers.dev";
     private static final int FILE_REQUEST = 1;
+    // Same policy the server sends with the page (src/http.js).
+    private static final String CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+    private static final Map<String, String> TYPES = new HashMap<>();
+    static {
+        TYPES.put("html", "text/html");
+        TYPES.put("js", "text/javascript");
+        TYPES.put("css", "text/css");
+        TYPES.put("json", "application/json");
+        TYPES.put("webmanifest", "application/manifest+json");
+        TYPES.put("svg", "image/svg+xml");
+        TYPES.put("png", "image/png");
+        TYPES.put("jpg", "image/jpeg");
+        TYPES.put("webp", "image/webp");
+        TYPES.put("woff2", "font/woff2");
+        TYPES.put("wasm", "application/wasm");
+        TYPES.put("glb", "model/gltf-binary");
+        TYPES.put("bin", "application/octet-stream");
+        TYPES.put("txt", "text/plain");
+    }
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private boolean asking;
@@ -40,6 +64,11 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " MedAssistApp");
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return fromApk(request);
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
@@ -84,6 +113,30 @@ public class MainActivity extends Activity {
         });
 
         web.loadUrl(SERVER);
+    }
+
+    /**
+     * Screens, buttons and icons are read from the APK; only /api goes to the server.
+     * The address stays the server's own, so cookies and saved data work as before.
+     * Returns null (load from the network) for anything that is not packaged.
+     */
+    private WebResourceResponse fromApk(WebResourceRequest request) {
+        Uri url = request.getUrl();
+        if (!"GET".equals(request.getMethod()) || !isServer(url)) return null;
+        String path = url.getPath();
+        if (path == null || path.equals("/")) path = "/index.html";
+        if (path.startsWith("/api/") || path.contains("..")) return null;
+        String type = TYPES.get(path.substring(path.lastIndexOf('.') + 1));
+        if (type == null) return null;
+        try {
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-store");
+            headers.put("X-Content-Type-Options", "nosniff");
+            if (type.equals("text/html")) headers.put("Content-Security-Policy", CSP);
+            return new WebResourceResponse(type, "UTF-8", 200, "OK", headers, getAssets().open("web" + path));
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private boolean isServer(Uri url) {

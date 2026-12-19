@@ -1,3 +1,4 @@
+import { diseasesView } from './views/diseases.js';
 import { startApp, route, app, session, refreshSession, globalActions, onAfterRender } from './core.js';
 import './body-map.js'; // registers the <body-map> custom element used by the "Tana xaritasi" picker
 import { notifActions, startNotifications, stopNotifications, drawer } from './ui.js';
@@ -34,6 +35,7 @@ route('/app', () => patientHome(), { roles: P });
 route('/app/history', () => patientHistory(), { roles: P });
 route('/app/new', (p) => patientNew(p), { roles: P });
 route('/app/c/:id', (p) => patientDetail(p), { roles: P });
+route('/app/diseases', () => diseasesView(), { roles: P });
 route('/app/doctors', (p) => findDoctors(p), { roles: P });
 route('/app/doctors/condition', () => conditionPicker(), { roles: P });
 route('/app/doctor/:id', (p) => doctorPage(p), { roles: P });
@@ -77,8 +79,9 @@ route('/404', () => notFoundView(), { notFound: true });
   await app.navigate();
   // On localhost (active development) a cached service worker causes more confusion than it's worth —
   // drop any previously-registered one so every reload is guaranteed to hit the real server.
+  // The Android app ships these files inside the APK, so a cached copy would only hide a newer APK.
   if ('serviceWorker' in navigator) {
-    if (location.hostname === 'localhost') navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
+    if (location.hostname === 'localhost' || /MedAssistApp/.test(navigator.userAgent)) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});
     else if (location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 })();

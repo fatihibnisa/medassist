@@ -1,0 +1,6 @@
+Internal organs (organs.bin, organs.json)
+BodyParts3D, (c) The Database Center for Life Science, licensed under CC Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/  -  https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
+Geometry taken from the simplified copy in https://github.com/ashemag/human-atlas (see its ATTRIBUTION.md).
+Changes: only selected organs kept, rescaled to fit the body model, positions quantised to 16 bits;
+the lung surfaces are approximations wrapped around the airway trees.
