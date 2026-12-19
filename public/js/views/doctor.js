@@ -1,5 +1,5 @@
 import { esc, icon, session, app, api, go, toast, errMsg, spinner, fmtDate, fmtDay, fmtTime, fmtDayLong, ago, fmtPhone, fmtSize, fmtMoney, dayKey, sevPill, statusPill, apptPill, presencePill, stars, emergency, skeletons, empty, poller, downloadFile, downloadCsv, openFile, catalog, t, theme, avatar, confirmSheet, promptSheet, PRESENCE_LABEL, APPT_STATUS, SEV_LABEL } from '../core.js';
-import { shell, sectionHead, idCard } from '../ui.js';
+import { shell, sectionHead } from '../ui.js';
 import { chatBox, rxCard, securityCard, changePassword, photoBlock, photoActions, accountActions } from './patient.js';
 import { barChart, donut, kpi } from '../charts.js';
 import { SEGMENT_NAMES, PAIN_KINDS, DURATIONS, SYMPTOMS, DANGER_FLAGS, WEEKDAYS, painColor, safetyCheck, interactions, segmentSide, icdTitle, ICD_PATTERN } from '/shared/clinical.js';
@@ -51,9 +51,9 @@ export function doctorHome() {
       const hour = new Date().getHours();
       const hero = '<section class="ai-hero doc-hero"><img class="ai-bot" src="/img/doctor-hero.jpg" alt=""><div class="ai-text"><small>' + esc(t(hour < 12 ? 'Xayrli tong' : hour < 18 ? 'Xayrli kun' : 'Xayrli kech')) + ', Dr. ' + esc(u.fullName.split(' ')[0]) + '</small>' +
         '<h2>' + esc(t('Bugun {n} bemor sizni kutmoqda', { n: st ? st.today.waiting + st.today.visitsLeft : '…' })) + '</h2><p>' + esc(t(d.specialty)) + '</p></div></section>' + presenceSwitch(d.presence);
-      const tile = (href, art, label) => '<a class="dev" href="' + href + '"><b>' + esc(t(label)) + '</b><img class="dev-art" src="/img/i-' + art + '.jpg" alt=""></a>';
-      const devs = '<div class="devs">' + tile('#/doctor/queue', 'chat', 'Navbat') + tile('#/doctor/visits', 'visit', 'Qabul') + tile('#/doctor/stats', 'heart', 'Statistika') +
-        tile('#/doctor/done', 'rx', 'Tarix') + tile('#/doctor/schedule', 'meds', 'Ish jadvali') + tile('#/doctor/profile', 'doctors', 'Profil') + '</div>';
+      const tile = (href, art, label) => '<a class="dev" href="' + href + '"><b>' + esc(t(label)) + '</b><img class="dev-art" src="/img/d-' + art + '.jpg" alt=""></a>';
+      const devs = '<div class="devs">' + tile('#/doctor/queue', 'queue', 'Navbat') + tile('#/doctor/visits', 'clock', 'Qabul') + tile('#/doctor/stats', 'chart', 'Statistika') +
+        tile('#/doctor/done', 'folder', 'Tarix') + tile('#/doctor/schedule', 'plan', 'Ish jadvali') + tile('#/doctor/profile', 'badge', 'Profil') + '</div>';
       if (!st) return shell('<div class="col g20">' + hero + (s.error ? '<div class="alert err">' + esc(s.error) + '</div>' : skeletons(3)) + '</div>', { title: t('Bosh sahifa') });
       const kpis = '<div class="grid g4 keep2">' + kpi(st.today.waiting, t('Onlayn navbatda'), icon('list', 18), st.today.waiting ? 'tone-blue' : '') + kpi(st.today.visitsLeft, t('Bugungi qabullar (qolgan)'), icon('calendar', 18), '', esc(t('jami {n}', { n: st.today.visits }))) +
         kpi(st.today.diagnoses + st.today.done, t('Bugun yakunlandi'), icon('check', 18), 'tone-mint') + kpi(st.rating.avg ? st.rating.avg.toFixed(1) : '—', t('Reyting'), icon('star', 18), 'tone-amber', esc(t('{n} ta baho', { n: st.rating.count }))) + '</div>';
@@ -312,6 +312,17 @@ export function doctorWorkspace(params) {
 }
 
 /* ---------------- offline visits queue ---------------- */
+/** Month picker drawn in the app's own style (the browser's date popup looks foreign here). */
+function monthGrid(month, selected) {
+  const [y, m] = month.split('-').map(Number);
+  const move = (n) => dayKey(new Date(y, m - 1 + n, 1)).slice(0, 7);
+  const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const days = new Date(y, m, 0).getDate();
+  const arrow = (n, ic, label) => '<button class="icon-btn" data-act="calMonth" data-v="' + move(n) + '" aria-label="' + esc(t(label)) + '">' + icon(ic, 18) + '</button>';
+  return '<div class="cal"><div class="cal-head">' + arrow(-1, 'back', 'Oldingi oy') + '<b>' + String(m).padStart(2, '0') + '.' + y + '</b>' + arrow(1, 'next', 'Keyingi oy') + '</div><div class="cal-grid">' +
+    [1, 2, 3, 4, 5, 6, 0].map((i) => '<small>' + esc(t(WEEKDAYS[i]).slice(0, 2)) + '</small>').join('') + '<i></i>'.repeat(lead) +
+    Array.from({ length: days }, (_, i) => { const k = dayKey(new Date(y, m - 1, i + 1)); return '<button data-act="date" data-v="' + k + '" aria-pressed="' + (k === selected) + '"' + (k === dayKey(Date.now()) ? ' class="today"' : '') + '>' + (i + 1) + '</button>'; }).join('') + '</div></div>';
+}
 export function doctorVisits(params) {
   const s = { date: (params.query && params.query.get('date')) || dayKey(Date.now()), data: null, notes: {}, error: '' };
   let stop = null;
@@ -326,8 +337,8 @@ export function doctorVisits(params) {
       const current = live.find((a) => a.status === 'IN_PROGRESS');
       const next = live.find((a) => ['ARRIVED', 'BOOKED'].includes(a.status) && a !== current);
       const strip = '<div class="day-tabs">' + Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); const k = dayKey(d); const n = (s.data && s.data.upcoming[k]) || 0; return '<button class="day-tab" data-act="date" data-v="' + k + '" aria-pressed="' + (s.date === k) + '"><span class="xs">' + esc(t(WEEKDAYS[d.getDay()]).slice(0, 3)) + '</span><b>' + d.getDate() + '</b><span class="xs ' + (n ? 'ok-t' : 'faint') + '">' + (n ? esc(t('{n} ta', { n })) : '—') + '</span></button>'; }).join('') + '</div>';
-      const nav = '<div class="glass card tight row between"><div class="row nw" style="gap:6px"><button class="icon-btn" data-act="date" data-v="' + shift(-1) + '" aria-label="' + esc(t('Oldingi kun')) + '">' + icon('back', 18) + '</button><input class="input" type="date" id="vdate" data-bind="date" value="' + s.date + '" style="min-height:42px;width:auto"><button class="icon-btn" data-act="date" data-v="' + shift(1) + '" aria-label="' + esc(t('Keyingi kun')) + '">' + icon('next', 18) + '</button></div>' +
-        '<div class="row nw sm" style="gap:14px"><span>' + esc(t('Jami')) + ': <b>' + live.length + '</b></span><span>' + esc(t('Yakunlandi')) + ': <b>' + live.filter((a) => a.status === 'DONE').length + '</b></span><span>' + esc(t('Kelmadi')) + ': <b>' + live.filter((a) => a.status === 'NO_SHOW').length + '</b></span></div></div>';
+      const nav = '<div class="glass card tight row between"><div class="row nw" style="gap:6px"><button class="icon-btn" data-act="date" data-v="' + shift(-1) + '" aria-label="' + esc(t('Oldingi kun')) + '">' + icon('back', 18) + '</button><button class="btn cal-open" data-act="cal" aria-expanded="' + !!s.cal + '">' + icon('calendar', 18) + esc(s.date.split('-').reverse().join('.')) + '</button><button class="icon-btn" data-act="date" data-v="' + shift(1) + '" aria-label="' + esc(t('Keyingi kun')) + '">' + icon('next', 18) + '</button></div>' +
+        '<div class="row nw sm" style="gap:14px"><span>' + esc(t('Jami')) + ': <b>' + live.length + '</b></span><span>' + esc(t('Yakunlandi')) + ': <b>' + live.filter((a) => a.status === 'DONE').length + '</b></span><span>' + esc(t('Kelmadi')) + ': <b>' + live.filter((a) => a.status === 'NO_SHOW').length + '</b></span></div>' + (s.cal ? monthGrid(s.cal, s.date) : '') + '</div>';
       const card = (a, i) => {
         const p = a.patient || {};
         const acts = {
@@ -348,10 +359,12 @@ export function doctorVisits(params) {
       return shell('<div class="col g20" style="max-width:900px">' + strip + nav + (next && !current ? '<button class="btn btn-primary btn-lg call-next" data-act="status" data-id="' + next.id + '" data-v="IN_PROGRESS">' + icon('door', 20) + esc(t('Keyingi bemorni chaqirish: {n}', { n: next.patient.fullName })) + '</button>' : '') + body + '</div>',
         { title: t('Jonli qabul navbati'), subtitle: esc(fmtDayLong(s.date + 'T00:00')), back: '#/doctor' });
     },
-    bind(k, v) { if (k.startsWith('note.')) { s.notes[k.slice(5)] = v; return; } if (k === 'date' && v) { s.date = v; s.data = null; app.render(); load().catch(() => {}); } },
+    bind(k, v) { if (k.startsWith('note.')) { s.notes[k.slice(5)] = v; return; } },
     on: {
       ...gateActions,
-      date(el) { s.date = el.dataset.v; s.data = null; app.render(); load().catch((e) => toast(errMsg(e), 'err')); },
+      cal() { s.cal = s.cal ? null : s.date.slice(0, 7); app.render(); },
+      calMonth(el) { s.cal = el.dataset.v; app.render(); },
+      date(el) { s.date = el.dataset.v; s.cal = null; s.data = null; app.render(); load().catch((e) => toast(errMsg(e), 'err')); },
       async status(el) {
         const v = el.dataset.v; let reason;
         if (v === 'CANCELLED') { reason = await promptSheet({ title: t('Qabulni bekor qilish'), label: t('Sabab (bemorga yuboriladi)'), ok: t('Bekor qilish'), min: 3, danger: true }); if (!reason) return; }
@@ -472,12 +485,17 @@ export function doctorProfile(params = {}) {
       const ST = { VERIFIED: ['Tasdiqlangan', 'ok'], PENDING: ['Tekshirilmoqda', 'warn'], BLOCKED: ['Bloklangan', 'err'] };
       if (section === 'security') return shell('<div class="col g20" style="max-width:640px">' + securityCard(f) + '</div>', { title: t('Xavfsizlik va sozlamalar'), back: '#/doctor/profile' });
       if (section === 'menu') {
-        const rows = DOCTOR_PROFILE_MENU.map(([key, ic, label, sub]) => '<a class="item" href="#/doctor/profile/' + key + '">' + icon(ic, 20) + '<span class="grow"><b>' + esc(t(label)) + '</b><br><span class="sm muted">' + esc(t(sub)) + '</span></span>' + icon('next', 18) + '</a>').join('');
+        const rows = '<div class="m-list">' + DOCTOR_PROFILE_MENU.map(([key, ic, label]) => '<a href="#/doctor/profile/' + key + '">' + icon(ic, 20) + '<span>' + esc(t(label)) + '</span>' + icon('next', 16) + '</a>').join('') + '</div>';
         const validUntil = fmtDay(u0.createdAt + 3 * 365 * 86400000);
-        const card = idCard(u, { role: 'doctor', title: t('Shifokor guvohnomasi'), qr: f.qr, fields: [[t('Ixtisosligi'), d.specialty], [t('Litsenziya'), d.licenseNumber], [t('Tajriba'), d.experienceYears ? t('{n} yil', { n: d.experienceYears }) : ''], [t('Amal qiladi'), validUntil]] });
+        const cell = (label, value, cls = '') => '<div class="mid-cell ' + cls + '"><small>' + esc(t(label)) + '</small><b>' + esc(value || '—') + '</b></div>';
+        const card = '<section class="mid doc" aria-label="' + esc(t('Shifokor guvohnomasi')) + '"><header><span class="mid-logo">' + icon('plus', 20, 3) + '</span><span class="mid-brand"><b>MedAssist</b><small>' + esc(t('TELEMEDITSINA ILOVASI')) + '</small></span>' +
+          '<span class="mid-title"><b>' + esc(t('Shifokor guvohnomasi').toUpperCase()) + '</b><i>' + esc(t(ST[d.status][0])) + '</i></span></header>' +
+          '<div class="mid-grid"><div class="mid-photo">' + avatar(u, { size: 84 }) + '</div><div class="mid-fields">' + cell('F.I.Sh.', u.fullName, 'wide') + cell('Ixtisosligi', t(d.specialty)) + cell('Tajriba', d.experienceYears ? t('{n} yil', { n: d.experienceYears }) : '') + cell('Litsenziya', d.licenseNumber, 'blood wide') + '</div></div>' +
+          '<div class="mid-foot"><div class="mid-info"><span>' + icon('shield', 14, 2.4) + esc(t('Amal qiladi')) + ': <b>' + esc(validUntil) + '</b></span><strong>ID: MA-SH-' + String(u.id).padStart(6, '0') + '</strong></div>' + (f.qr ? '<div class="mid-qr">' + f.qr + '</div>' : '') + '</div>' +
+          '<p class="mid-note">MedAssist Telemedicine ID • O‘zbekiston</p></section>';
         return shell('<div class="col g20" style="max-width:640px">' + card + '<div class="glass card lg col g20">' + photoBlock(u, f, false) + '<p class="xs muted">' + esc(t('Oq xalatda, och fonda tushgan rasm qo‘ying — bemorlar shuni ko‘radi.')) + '</p>' +
           '<div class="row" style="gap:8px">' + '<span class="pill ' + ST[d.status][1] + '">' + icon('shield', 13) + esc(t(ST[d.status][0])) + '</span>' + presencePill(d.presence) + '</div></div>' +
-          '<div class="col g12">' + rows + '</div></div>', { title: t('Profil'), subtitle: esc(t('Bemorlar ko‘radigan ma’lumotlar')), back: '#/doctor' });
+          rows + '</div>', { title: t('Profil'), subtitle: esc(t('Bemorlar ko‘radigan ma’lumotlar')), back: '#/doctor' });
       }
       const personalTab = '<label class="field"><span>' + esc(t('Ism va familiya')) + '</span><input class="input" id="fullName" data-bind="fullName" value="' + esc(f.fullName) + '"></label>' +
         '<div class="grid g2"><label class="field"><span>' + esc(t('Mutaxassislik (yo‘nalish)')) + '</span><select class="input" id="specialtyId" data-bind="specialtyId">' + f.specialties.map((x) => '<option value="' + x.id + '"' + (String(x.id) === f.specialtyId ? ' selected' : '') + '>' + esc(t(x.name)) + '</option>').join('') + '</select></label>' +

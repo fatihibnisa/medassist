@@ -1083,3 +1083,16 @@ img.dev-art { margin: auto -10px -10px auto; width: 108px; height: 108px; object
 .grid.keep2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 900px) { .grid.g4.keep2 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .grid.keep2 b { font-size: clamp(20px, 7vw, 30px); overflow-wrap: anywhere; }
+
+/* month picker */
+.cal-open { gap: 8px; min-height: 42px; }
+.cal { width: 100%; margin-top: 12px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.cal-grid small { font-size: 11px; font-weight: 800; color: var(--ink-3); }
+.cal-grid button { aspect-ratio: 1; border: 0; border-radius: 12px; background: transparent; color: inherit; font-weight: 700; }
+.cal-grid button.today { box-shadow: inset 0 0 0 2px #2f8ae8; }
+.cal-grid button[aria-pressed="true"] { background: radial-gradient(130% 180% at 22% -20%, #7fd4ff 0, #2f8ae8 42%, #1656b8 100%); color: #fff; }
+.card.tight:has(.cal) { flex-wrap: wrap; }
+
+.mid.doc .mid-cell.blood { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .28); }
