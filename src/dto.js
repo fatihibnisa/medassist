@@ -110,7 +110,8 @@ export function prescriptionDto(rx) {
 }
 
 export function consultationDto(c, access) {
-  const segs = all('SELECT segment_code AS code, pain_level AS pain, symptom_type AS kind, duration_idx AS dur FROM consultation_segments WHERE consultation_id = ? ORDER BY pain_level DESC', c.id);
+  const segs = all('SELECT segment_code AS code, pain_level AS pain, symptom_type AS kind, duration_idx AS dur, answers, spot FROM consultation_segments WHERE consultation_id = ? ORDER BY pain_level DESC', c.id)
+    .map(({ answers, spot, ...x }) => ({ ...x, a: JSON.parse(answers), ...(spot ? { spot: JSON.parse(spot) } : {}) }));
   const spec = one('SELECT name FROM specialties WHERE id = ?', c.specialty_id);
   const files = all('SELECT id, original_name AS name, mime, size_bytes AS size FROM attachments WHERE consultation_id = ? ORDER BY id', c.id);
   const out = {

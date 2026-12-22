@@ -2,6 +2,9 @@
 // Used by the server (authoritative) and by the browser (live preview only).
 // Triage and medication safety are deterministic code: AI can never lower them.
 
+import { TOOTH_NAMES } from './teeth.js';
+import { answered } from './questions.js';
+
 export const SEGMENT_NAMES = {
   head: 'Bosh', throat: 'Tomoq', shR: 'O‘ng yelka', shL: 'Chap yelka', chestR: 'Ko‘krak, o‘ng', chestL: 'Ko‘krak, chap',
   uarmR: 'O‘ng qo‘l, yuqori', uarmL: 'Chap qo‘l, yuqori', farmR: 'O‘ng bilak', farmL: 'Chap bilak', handR: 'O‘ng panja', handL: 'Chap panja',
@@ -16,7 +19,8 @@ export const SEGMENT_NAMES = {
   liver: 'Jigar', gallbladder: 'O‘t pufagi', stomach: 'Oshqozon', spleen: 'Taloq', pancreas: 'Oshqozon osti bezi', kidneyR: 'O‘ng buyrak', kidneyL: 'Chap buyrak',
   smallInt: 'Ingichka ichak', colon: 'Yo‘g‘on ichak', appendix: 'Ko‘richak', bladder: 'Qovuq (siydik pufagi)'
 };
-export const ORGAN_CODES = new Set(['brain', 'eyes', 'mouth', 'thyroid', 'lungR', 'lungL', 'heart', 'liver', 'gallbladder', 'stomach', 'spleen', 'pancreas', 'kidneyR', 'kidneyL', 'smallInt', 'colon', 'appendix', 'bladder']);
+Object.assign(SEGMENT_NAMES, TOOTH_NAMES);
+export const ORGAN_CODES = new Set(['brain', 'eyes', 'mouth', 'thyroid', 'lungR', 'lungL', 'heart', 'liver', 'gallbladder', 'stomach', 'spleen', 'pancreas', 'kidneyR', 'kidneyL', 'smallInt', 'colon', 'appendix', 'bladder', ...Object.keys(TOOTH_NAMES)]);
 
 // Front-view SVG paths (viewBox 0 0 200 432). The back view reuses the shapes mirrored via BACK_MAP.
 export const SEGMENT_PATHS = {
@@ -165,7 +169,7 @@ export function specialtyFor(code) {
   if (['midback', 'lowL', 'lowR', 'sacrum', 'kneeR', 'kneeL', 'poplL', 'poplR', 'shR', 'shL', 'hamL', 'hamR', 'heelL', 'heelR', 'footR', 'footL', 'scapL', 'scapR'].includes(code)) return 'Travmatolog';
   if (['chestL', 'chestR', 'heart', 'lungR', 'lungL'].includes(code)) return 'Kardiolog';
   if (['epi', 'abdR', 'abdL', 'stomach', 'liver', 'gallbladder', 'spleen', 'pancreas', 'smallInt', 'colon', 'appendix'].includes(code)) return 'Gastroenterolog';
-  if (['throat', 'earR', 'earL', 'mouth'].includes(code)) return 'LOR';
+  if (['throat', 'earR', 'earL', 'mouth'].includes(code) || TOOTH_NAMES[code]) return 'LOR';
   if (code === 'eyes') return 'Nevrolog';
   return 'Terapevt';
 }
@@ -216,6 +220,7 @@ export function triage(input) {
   if (flags.has('speech')) red.push(DANGER_FLAGS.speech);
   if (p.age != null && p.age < 18) red.push('18 yoshdan kichik');
   if (p.pregnant) red.push('Homiladorlik');
+  for (const s of segs) for (const r of answered(s)) if (r.urgent) red.push('Xavfli javob: ' + r.text);
   if (red.length) return { severity: 'RED', reasons: red };
   if (maxPain >= 6) yellow.push('Og‘riq 6–7/10');
   if (segs.some((s) => Number(s.dur) >= 3)) yellow.push('Bir haftadan ortiq davom etmoqda');
@@ -240,6 +245,7 @@ export function safetyCheck(items, patient) {
     if (!m) return { issues: ['Dori ro‘yxatda yo‘q'], block: true };
     const issues = [];
     let block = false;
+    if (String(m.code || '').startsWith('INN_')) issues.push('Bu dorining doza va zidlik ma’lumoti bazada yo‘q — o‘zingiz tekshiring');
     const hitA = (m.allergyKeys || []).find((a) => a && al.includes(a));
     if (hitA) { issues.push('Allergiya: “' + hitA + '”'); block = true; }
     if (age !== null && age < m.minAge) { issues.push(m.minAge + ' yoshdan kichiklarga mumkin emas'); block = true; }

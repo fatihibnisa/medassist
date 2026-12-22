@@ -1,6 +1,16 @@
 Internal organs (organs.bin, organs.json)
-BodyParts3D, (c) The Database Center for Life Science, licensed under CC Attribution 4.0 International.
-https://creativecommons.org/licenses/by/4.0/  -  https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
-Geometry taken from the simplified copy in https://github.com/ashemag/human-atlas (see its ATTRIBUTION.md).
-Changes: only selected organs kept, rescaled to fit the body model, positions quantised to 16 bits;
-the lung surfaces are approximations wrapped around the airway trees.
+
+1. HuBMAP Human Reference Atlas, 3D Reference Object Library v1.2 - male (VH_M, built from the Visible Human data of the
+   National Library of Medicine) and SBU large intestine. Licensed CC BY 4.0.
+   https://hubmapconsortium.github.io/ccf/pages/ccf-3d-reference-library.html
+   Used for: heart, coronary and great vessels, lungs, airways, liver, kidneys, ureters, spleen, pancreas, small and large
+   intestine, appendix, urinary bladder, eyes;
+   brain: Allen Human Reference Atlas 3D (Allen Institute for Brain Science) as published in the same library.
+2. BodyParts3D, (c) The Database Center for Life Science, licensed under CC Attribution 4.0 International.
+   https://creativecommons.org/licenses/by/4.0/  -  https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html
+   Geometry taken from the simplified copy in https://github.com/ashemag/human-atlas (see its ATTRIBUTION.md).
+   Used for: tongue, stomach, gallbladder.
+
+Changes made for MedAssist: parts merged, simplified and smoothed; lungs and liver re-surfaced; hidden inner surfaces
+removed; right eye mirrored from the left; the stomach moved and slightly scaled to meet the duodenum; a simple oesophagus
+added; the brain scaled to the skull; everything placed inside the body model; colours and shading added; positions quantised to 16 bits.

@@ -1,6 +1,7 @@
 import { openDatabase } from '#platform';
 import { config } from './config.js';
 import { MEDICINES, SPECIALTIES } from '../public/shared/clinical.js';
+import { DRUGS } from './drugs.js';
 
 export const db = openDatabase(config);
 
@@ -324,6 +325,21 @@ const MIGRATIONS = [
   `
   ALTER TABLE consultations ADD COLUMN referred_at INTEGER;
   ALTER TABLE consultations ADD COLUMN referral_note TEXT;
+  `,
+  `CREATE TABLE chat_state (
+    consultation_id INTEGER NOT NULL REFERENCES consultations(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    cleared_id INTEGER NOT NULL DEFAULT 0,
+    blocked INTEGER NOT NULL DEFAULT 0,
+    saved INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (consultation_id, user_id)
+  );`,
+  // answers to the follow-up questions about a marked place
+  `
+  ALTER TABLE consultation_segments ADD COLUMN answers TEXT NOT NULL DEFAULT '{}';
+  `,
+  `
+  ALTER TABLE consultation_segments ADD COLUMN spot TEXT;
   `
 ];
 
@@ -349,6 +365,10 @@ export function seedReference() {
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         m.code, m.name, m.form, m.strength, m.mg, m.unitDose, m.std, m.maxDaily, m.minAge, m.preg,
         JSON.stringify(m.contraKeys), JSON.stringify(m.allergyKeys), JSON.stringify(m.se), JSON.stringify(m.ci), m.ai);
+    }
+    // the doctor's search catalogue: names and forms only; the AI never proposes these (ai_allowed = 0)
+    for (const d of DRUGS) {
+      run("INSERT OR IGNORE INTO medicines (code,name,form,strength,standard_dosage,allergy_keys) VALUES (?,?,?,'','',?)", d.code, d.name, d.form, JSON.stringify(d.allergy));
     }
   });
 }

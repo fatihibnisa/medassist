@@ -5,7 +5,7 @@
   "lang": "uz",
   "start_url": "/#/",
   "scope": "/",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#F2F6FC",
   "theme_color": "#2F5BFF",
   "icons": [

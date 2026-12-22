@@ -1,6 +1,7 @@
 import { config } from './config.js';
 import { one, all, run, insert, now, json, tx, medicineRow } from './db.js';
 import { SEGMENT_NAMES, PAIN_KINDS, DURATIONS, SYMPTOMS, ruleDraft, safetyCheck, icdTitle, ICD_PATTERN } from '../public/shared/clinical.js';
+import { answered } from '../public/shared/questions.js';
 import { audit } from './auth.js';
 
 export const PROMPT_VERSION = 'v1.2';
@@ -57,14 +58,15 @@ export async function generateSuggestion(consultationId, ctx) {
   const c = one('SELECT * FROM consultations WHERE id = ?', consultationId);
   if (!c || c.severity === 'RED' || ['DIAGNOSED', 'CLOSED', 'CANCELLED'].includes(c.status)) return null;
   const p = json(c.patient_snapshot, {});
-  const segs = all('SELECT segment_code AS code, pain_level AS pain, symptom_type AS kind, duration_idx AS dur FROM consultation_segments WHERE consultation_id = ?', c.id);
+  const segs = all('SELECT segment_code AS code, pain_level AS pain, symptom_type AS kind, duration_idx AS dur, answers FROM consultation_segments WHERE consultation_id = ?', c.id)
+    .map(({ answers, ...x }) => ({ ...x, a: JSON.parse(answers) }));
   const symptoms = json(c.symptoms, []);
   const meds = all('SELECT * FROM medicines WHERE is_active = 1').map(medicineRow);
   const allowed = meds.filter((m) => m.ai);
   const input = {
     age: p.age, sex: p.gender === 'F' ? 'ayol' : 'erkak', pregnant: !!p.pregnant, allergies: p.allergies || 'yo‘q', chronic: p.chronic || 'yo‘q',
     temperature: c.temperature, severity: c.severity,
-    areas: segs.map((s) => ({ area: SEGMENT_NAMES[s.code], pain: s.pain, character: PAIN_KINDS[s.kind], duration: DURATIONS[s.dur] })),
+    areas: segs.map((s) => ({ area: SEGMENT_NAMES[s.code], pain: s.pain, character: PAIN_KINDS[s.kind], duration: DURATIONS[s.dur], answers: answered(s).map((r) => r.text + ' ' + (r.yes ? 'Ha' : 'Yo‘q')) })),
     symptoms: symptoms.map((k) => SYMPTOMS[k]).filter(Boolean), complaint: c.complaint
   };
   let draft = null, source = 'RULES', model = null, error = null;

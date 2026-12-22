@@ -11,9 +11,26 @@ import { detectFile } from './files.js';
 import { generateSuggestion } from '../ai.js';
 import { prescriptionPdf } from '../documents.js';
 import { SEGMENT_CODES, SEGMENT_NAMES, PAIN_KINDS, SYMPTOMS, DANGER_FLAGS, SEVERITY_LABEL, triage, specialtyFor, safetyCheck, ICD_PATTERN } from '../../public/shared/clinical.js';
+import { cleanAnswers } from '../../public/shared/questions.js';
 
 const ACTIVE = ['NEW', 'AI_DRAFTED', 'ASSIGNED'];
 const SEV_ORDER = "CASE c.severity WHEN 'RED' THEN 0 WHEN 'YELLOW' THEN 1 ELSE 2 END";
+
+const stateOf = (cid, uid) => one('SELECT * FROM chat_state WHERE consultation_id = ? AND user_id = ?', cid, uid) || { cleared_id: 0 };
+const isBlocked = (cid) => !!one('SELECT 1 FROM chat_state WHERE consultation_id = ? AND blocked = 1', cid);
+
+/** Chat accepts photos, PDF and voice notes (webm, ogg or mp4 audio, as phones record them). */
+function detectChatFile(buf) {
+  if (buf && buf.length > 12 && buf.length < 5 * 1024 * 1024) {
+    if (buf.readUInt32BE(0) === 0x1a45dfa3) return { mime: 'audio/webm', ext: '.webm' };
+    if (buf.slice(0, 4).toString('latin1') === 'OggS') return { mime: 'audio/ogg', ext: '.ogg' };
+    if (buf.slice(4, 8).toString('latin1') === 'ftyp') return { mime: 'audio/mp4', ext: '.m4a' };
+  }
+  return detectFile(buf);
+}
+
+/** The tapped point on the 3D body: [height, side, depth, from behind], or nothing. */
+const cleanSpot = (v) => (Array.isArray(v) && v.length === 4 && v.every((n) => Number.isFinite(n) && Math.abs(n) <= 1) ? v : null);
 
 function listItem(c) {
   const snap = json(c.patient_snapshot, {});
@@ -21,7 +38,7 @@ function listItem(c) {
   return {
     id: c.id, status: c.status, severity: c.severity, createdAt: c.created_at, updatedAt: c.updated_at, specialty: c.specialty,
     patient: { fullName: snap.fullName, age: snap.age, gender: snap.gender, photo: photoV(c.patient_id) }, doctorId: c.doctor_id, doctorName: c.doctor_name || null,
-    requestedDoctorId: c.requested_doctor_id || null, segments: segs, aiPending: !!c.ai_pending, unread: c.unread || 0, hasPrescription: !!c.has_rx, reviewed: !!c.reviewed
+    requestedDoctorId: c.requested_doctor_id || null, segments: segs, aiPending: !!c.ai_pending, unread: c.unread || 0, hasPrescription: !!c.has_rx, reviewed: !!c.reviewed, lastMessage: c.last_message || null, lastAt: c.last_at || null
   };
 }
 function bumpUpdated(id) { run('UPDATE consultations SET updated_at = ? WHERE id = ?', now(), id); }
@@ -41,7 +58,7 @@ export default function consultationRoutes(r) {
       if (seen.has(s.code)) throw bad('Bir joy ikki marta tanlangan');
       seen.add(s.code);
       if (!PAIN_KINDS[s.kind]) throw bad('Og‘riq turini tanlang');
-      return { code: s.code, pain: intIn(s.pain, 0, 10, 'Og‘riq darajasi'), kind: s.kind, dur: intIn(s.dur, 0, 3, 'Davomiylik') };
+      return { code: s.code, pain: intIn(s.pain, 0, 10, 'Og‘riq darajasi'), kind: s.kind, dur: intIn(s.dur, 0, 3, 'Davomiylik'), a: cleanAnswers(s.code, s.kind, s.a), spot: cleanSpot(s.spot) };
     });
     const symptoms = [...new Set((Array.isArray(b.symptoms) ? b.symptoms : []).filter((k) => SYMPTOMS[k]))];
     const flags = [...new Set((Array.isArray(b.flags) ? b.flags : []).filter((k) => DANGER_FLAGS[k]))];
@@ -65,7 +82,7 @@ export default function consultationRoutes(r) {
     const id = tx(() => {
       const cid = insert(`INSERT INTO consultations (patient_id, specialty_id, complaint, severity, triage_reasons, symptoms, flags, temperature, patient_snapshot, status, requested_doctor_id, created_at, updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, ctx.user.id, specId, complaint, t.severity, JSON.stringify(t.reasons), JSON.stringify(symptoms), JSON.stringify(flags), temperature, JSON.stringify(snapshot), 'NEW', requested ? requested.user_id : null, now(), now());
-      for (const s of segments) insert('INSERT INTO consultation_segments (consultation_id, segment_code, pain_level, symptom_type, duration_idx) VALUES (?,?,?,?,?)', cid, s.code, s.pain, s.kind, s.dur);
+      for (const s of segments) insert('INSERT INTO consultation_segments (consultation_id, segment_code, pain_level, symptom_type, duration_idx, answers, spot) VALUES (?,?,?,?,?,?,?)', cid, s.code, s.pain, s.kind, s.dur, JSON.stringify(s.a), s.spot && JSON.stringify(s.spot));
       return cid;
     });
     audit(ctx, 'CONSULTATION_CREATE', 'consultation', id, t.severity);
@@ -97,6 +114,8 @@ export default function consultationRoutes(r) {
   r.get('/consultations/my', { auth: ['PATIENT'] }, (ctx) => {
     const rows = all(`SELECT c.*, s.name AS specialty, u.full_name AS doctor_name,
         (SELECT COUNT(*) FROM messages m WHERE m.consultation_id = c.id AND m.sender_id != c.patient_id AND m.is_read = 0) AS unread,
+        (SELECT content FROM messages m WHERE m.consultation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message,
+        (SELECT created_at FROM messages m WHERE m.consultation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_at,
         (SELECT COUNT(*) FROM prescriptions p WHERE p.consultation_id = c.id) AS has_rx,
         (SELECT COUNT(*) FROM reviews r WHERE r.consultation_id = c.id) AS reviewed
       FROM consultations c JOIN specialties s ON s.id = c.specialty_id LEFT JOIN users u ON u.id = c.doctor_id
@@ -129,7 +148,7 @@ export default function consultationRoutes(r) {
     const after = Number(ctx.query.get('after') || 0);
     run('UPDATE messages SET is_read = 1 WHERE consultation_id = ? AND sender_id != ? AND is_read = 0', c.id, ctx.user.id);
     return all(`SELECT m.id, m.content, m.created_at AS createdAt, m.sender_id AS senderId, u.role AS senderRole, u.full_name AS senderName
-      FROM messages m JOIN users u ON u.id = m.sender_id WHERE m.consultation_id = ? AND m.id > ? ORDER BY m.id LIMIT 500`, c.id, after);
+      FROM messages m JOIN users u ON u.id = m.sender_id WHERE m.consultation_id = ? AND m.id > ? ORDER BY m.id LIMIT 500`, c.id, Math.max(after, stateOf(c.id, ctx.user.id).cleared_id));
   });
 
   r.post('/consultations/:id/messages', { auth: ['PATIENT', 'DOCTOR'], status: 201 }, (ctx) => {
@@ -137,6 +156,7 @@ export default function consultationRoutes(r) {
     const access = assertCanView(ctx.user, c);
     if (access === 'doctor-preview') throw forbidden('Yozish uchun avval murojaatni navbatdan oling');
     if (['CLOSED', 'CANCELLED'].includes(c.status)) throw bad('Murojaat yopilgan');
+    if (isBlocked(c.id)) throw forbidden('Bu chat bloklangan');
     if (!rateLimit('msg:' + ctx.user.id, 30, 60000)) throw new HttpError(429, 'Juda tez yozyapsiz');
     const content = str(ctx.body.content, { min: 1, max: 2000, field: 'Xabar', required: true });
     const id = insert('INSERT INTO messages (consultation_id, sender_id, content, created_at) VALUES (?,?,?,?)', c.id, ctx.user.id, content, now());
@@ -146,6 +166,48 @@ export default function consultationRoutes(r) {
     return { id, content, createdAt: now(), senderId: ctx.user.id, senderRole: ctx.user.role };
   });
 
+  /* ---------------- chat: files and voice, per-person delete / block / save ---------------- */
+  r.post('/consultations/:id/files', { auth: ['PATIENT', 'DOCTOR'], raw: true, status: 201 }, (ctx) => {
+    const c = loadConsultation(ctx.params.id);
+    const access = assertCanView(ctx.user, c);
+    if (access === 'doctor-preview') throw forbidden('Yozish uchun avval murojaatni navbatdan oling');
+    if (['CLOSED', 'CANCELLED'].includes(c.status)) throw bad('Murojaat yopilgan');
+    if (isBlocked(c.id)) throw forbidden('Bu chat bloklangan');
+    if (!rateLimit('file:' + ctx.user.id, 10, 60000)) throw new HttpError(429, 'Juda tez yuboryapsiz');
+    const f = detectChatFile(ctx.raw);
+    let name = 'fayl' + f.ext;
+    try { name = decodeURIComponent(String(ctx.req.headers['x-file-name'] || name)); } catch { /* keep default */ }
+    name = name.replace(/[\\/\u0000-\u001f\[\]|]/g, '_').slice(0, 80) || 'fayl' + f.ext;
+    const stored = crypto.randomBytes(16).toString('hex') + f.ext;
+    saveFile(stored, ctx.raw);
+    const att = insert('INSERT INTO attachments (consultation_id, owner_id, kind, original_name, stored_name, mime, size_bytes, created_at) VALUES (?,?,?,?,?,?,?,?)', c.id, ctx.user.id, 'CONSULTATION', name, stored, f.mime, ctx.raw.length, now());
+    const content = '[[file|' + att + '|' + f.mime + '|' + name + ']]';
+    const id = insert('INSERT INTO messages (consultation_id, sender_id, content, created_at) VALUES (?,?,?,?)', c.id, ctx.user.id, content, now());
+    bumpUpdated(c.id);
+    const to = access === 'patient' ? c.doctor_id : c.patient_id;
+    if (to) notify(to, 'MESSAGE', 'Yangi fayl keldi', access === 'patient' ? '#/doctor/chat/' + c.id : '#/app/chat/' + c.id);
+    return { id };
+  });
+
+  r.get('/chats/state', { auth: ['PATIENT', 'DOCTOR'] }, (ctx) => {
+    const out = {};
+    for (const s of all('SELECT * FROM chat_state WHERE user_id = ?', ctx.user.id)) out[s.consultation_id] = { clearedId: s.cleared_id, blocked: !!s.blocked, saved: !!s.saved };
+    for (const s of all('SELECT consultation_id FROM chat_state WHERE blocked = 1 AND user_id != ?', ctx.user.id)) if (out[s.consultation_id]) out[s.consultation_id].blockedByPeer = true; else out[s.consultation_id] = { blockedByPeer: true };
+    return out;
+  });
+
+  r.post('/consultations/:id/chat', { auth: ['PATIENT', 'DOCTOR'] }, (ctx) => {
+    const c = loadConsultation(ctx.params.id);
+    assertCanView(ctx.user, c);
+    const action = String(ctx.body.action || '');
+    if (!['delete', 'block', 'unblock', 'save', 'unsave'].includes(action)) throw bad('Noma’lum amal');
+    run('INSERT OR IGNORE INTO chat_state (consultation_id, user_id) VALUES (?, ?)', c.id, ctx.user.id);
+    // "Delete" hides the history for this person only; the medical record keeps it.
+    if (action === 'delete') run('UPDATE chat_state SET cleared_id = (SELECT COALESCE(MAX(id), 0) FROM messages WHERE consultation_id = ?) WHERE consultation_id = ? AND user_id = ?', c.id, c.id, ctx.user.id);
+    else run('UPDATE chat_state SET ' + (action.endsWith('block') ? 'blocked' : 'saved') + ' = ? WHERE consultation_id = ? AND user_id = ?', action.startsWith('un') ? 0 : 1, c.id, ctx.user.id);
+    return { ok: true };
+  });
+
   /* ---------------- doctor ---------------- */
   r.get('/doctor/queue', { auth: ['DOCTOR'] }, (ctx) => {
     const d = requireVerifiedDoctor(ctx);
@@ -153,6 +215,8 @@ export default function consultationRoutes(r) {
     const base = `SELECT c.*, s.name AS specialty, u.full_name AS doctor_name,
         (SELECT COUNT(*) FROM ai_suggestions a WHERE a.consultation_id = c.id AND a.review_status = 'PENDING') AS ai_pending,
         (SELECT COUNT(*) FROM messages m WHERE m.consultation_id = c.id AND m.sender_id = c.patient_id AND m.is_read = 0) AS unread,
+        (SELECT content FROM messages m WHERE m.consultation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message,
+        (SELECT created_at FROM messages m WHERE m.consultation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_at,
         (SELECT COUNT(*) FROM prescriptions p WHERE p.consultation_id = c.id) AS has_rx
       FROM consultations c JOIN specialties s ON s.id = c.specialty_id LEFT JOIN users u ON u.id = c.doctor_id WHERE c.is_deleted = 0 `;
     let rows;

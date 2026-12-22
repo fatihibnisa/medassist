@@ -33,6 +33,12 @@ This project uses anatomical models and data from:
 - Licensed under CC BY-SA 4.0
 - Full license text available at: http://creativecommons.org/licenses/by-sa/4.0/
 
+## Changes made for MedAssist (body.bin, body.json):
+
+Only the muscles and bones that can be seen from outside were kept. Their surfaces were smoothed, the direction of the
+fibres, the tendons and the shading were calculated, eyeballs were added, and the front of the abdominal sheath was cut
+away to show the rectus abdominis. The result is shared under the same licence, CC BY-SA 4.0.
+
 ## Full Legal Code:
 
 For the complete legal text of this license, please visit:

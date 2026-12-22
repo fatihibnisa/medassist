@@ -202,7 +202,7 @@ export function avatar(p, opts = {}) {
   const ini = esc(initials(p && p.fullName));
   if (!p || !p.photo || !p.id) return '<span class="' + cls + '" style="' + style + '">' + ini + '</span>';
   const url = '/api/v1/users/' + p.id + '/photo?v=' + p.photo;
-  if (!opts.private) return '<span class="' + cls + ' has-photo" style="' + style + '"><img src="' + url + '" alt="" loading="lazy"></span>';
+  if (!opts.private && p.role !== 'PATIENT') return '<span class="' + cls + ' has-photo" style="' + style + '"><img src="' + url + '" alt="" loading="lazy"></span>';
   const cached = photoCache.get(url);
   return '<span class="' + cls + ' has-photo" style="' + style + '">' + (cached ? '<img src="' + cached + '" alt="">' : '<img data-photo="' + p.id + '" data-v="' + p.photo + '" alt="">' + '<i class="ini">' + ini + '</i>') + '</span>';
 }
@@ -302,7 +302,7 @@ const afterRender = [];
 export const onAfterRender = (fn) => afterRender.push(fn);
 
 /** The installed app (APK or added to the home screen) has no marketing page and always uses the light design. */
-export const inApp = navigator.userAgent.includes('MedAssistApp') || matchMedia('(display-mode: standalone)').matches;
+export const inApp = navigator.userAgent.includes('MedAssistApp') || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 
 export const app = {
   root: null, view: null, renderQueued: false, depth: 0,

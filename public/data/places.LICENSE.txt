@@ -1,0 +1,2 @@
+places.json: pharmacies, hospitals and clinics of Uzbekistan from OpenStreetMap (2026-12-22).
+© OpenStreetMap contributors, Open Database License (ODbL) 1.0: https://www.openstreetmap.org/copyright

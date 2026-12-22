@@ -16,13 +16,7 @@ export const ikat = () => '<i class="ikat" aria-hidden="true"></i>';
 
 /* ---------------- sign-in artwork ---------------- */
 export function authArt(kind) {
-  const sms = '<rect x="46" y="14" width="68" height="112" rx="14" fill="#fff" stroke="#2F5BEA" stroke-width="4"/><path d="M70 22h20" stroke="#2F5BEA" stroke-width="4" stroke-linecap="round"/>' +
-    '<rect x="58" y="52" width="60" height="42" rx="8" fill="#DCE6FF" stroke="#2F5BEA" stroke-width="3"/><path d="m60 56 28 21 28-21" fill="none" stroke="#2F5BEA" stroke-width="3"/>' +
-    '<circle cx="112" cy="98" r="16" fill="#0FA896"/><path d="M105 98l5 5 9-10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
-  const shield = '<path d="M80 18l42 15v32c0 30-20 49-42 59-22-10-42-29-42-59V33z" fill="#DCE6FF" stroke="#2F5BEA" stroke-width="4" stroke-linejoin="round"/>' +
-    '<path d="M72 46h16v14h14v16H88v14H72V76H58V60h14z" fill="#0FA896"/>' +
-    '<path d="M30 46c-10 4-12 24-4 38s18 16 24 30c5 13 26 16 38 8s16-18 30-24" fill="none" stroke="#2F5BEA" stroke-width="4" stroke-linecap="round"/><circle cx="124" cy="94" r="10" fill="#fff" stroke="#2F5BEA" stroke-width="4"/>';
-  return '<svg class="auth-art" viewBox="0 0 160 140" aria-hidden="true"><ellipse cx="80" cy="72" rx="70" ry="64" fill="#EEF3FF"/>' + (kind === 'sms' ? sms : shield) + '</svg>';
+  return '<img class="auth-art" src="/img/' + (kind === 'sms' ? 'i-chat' : 'd-folder') + '.jpg" alt="">';
 }
 
 /* ---------------- body map ---------------- */
@@ -180,11 +174,11 @@ function notifPanel() {
 export const drawer = { open: false };
 // [href, icon, label, short label, in mobile tab bar]
 const NAV = {
-  PATIENT: [['#/app', 'home', 'Bosh sahifa', 'Asosiy', 1], ['#/app/doctors', 'steth', 'Shifokor topish', 'Shifokorlar', 1], ['#/app/new', 'plus', 'Yangi murojaat', 'Yangi', 'fab'], ['#/app/meds', 'pill', 'Dorilarim', 'Dorilar', 1],
+  PATIENT: [['#/app', 'home', 'Bosh sahifa', 'Asosiy', 1], ['#/app/doctors', 'steth', 'Shifokor topish', 'Shifokorlar', 1], ['#/app/new', 'plus', 'Yangi murojaat', 'Yangi', 'fab'], ['#/app/meds', 'pill', 'Dorilarim', 'Dorilar', 1], ['#/app/chats', 'chat', 'Chatlar', 'Chat', 1],
     ['#/app/history', 'list', 'Murojaatlarim', 'Tarix', 0], ['#/app/visits', 'calendar', 'Qabullarim', 'Qabullar', 0], ['#/app/nearby', 'pin', 'Yaqin atrofda', 'Yaqinda', 0], ['#/verify', 'scan', 'Retseptni tekshirish', 'Retsept', 0],
     ['#/support', 'help', 'Yordam va shikoyat', 'Yordam', 0], ['#/app/profile', 'user', 'Profil', 'Profil', 1]],
-  DOCTOR: [['#/doctor', 'home', 'Bosh sahifa', 'Asosiy', 1], ['#/doctor/queue', 'list', 'Onlayn navbat', 'Navbat', 1], ['#/doctor/visits', 'calendar', 'Jonli qabul navbati', 'Qabullar', 1], ['#/doctor/schedule', 'clock', 'Ish jadvali', 'Jadval', 0],
-    ['#/doctor/stats', 'bars', 'Statistika va hisobot', 'Statistika', 1], ['#/doctor/done', 'check', 'Yakunlanganlar', 'Tarix', 0], ['#/support', 'help', 'Texnik yordam', 'Yordam', 0], ['#/doctor/profile', 'user', 'Profil', 'Profil', 1]],
+  DOCTOR: [['#/doctor', 'home', 'Bosh sahifa', 'Asosiy', 1], ['#/doctor/queue', 'list', 'Onlayn navbat', 'Navbat', 1], ['#/doctor/chats', 'chat', 'Chatlar', 'Chat', 'fab'], ['#/doctor/visits', 'calendar', 'Jonli qabul navbati', 'Qabullar', 1], ['#/doctor/schedule', 'clock', 'Ish jadvali', 'Jadval', 0],
+    ['#/doctor/stats', 'bars', 'Statistika va hisobot', 'Statistika', 0], ['#/doctor/done', 'check', 'Yakunlanganlar', 'Tarix', 0], ['#/support', 'help', 'Texnik yordam', 'Yordam', 0], ['#/doctor/profile', 'user', 'Profil', 'Profil', 1]],
   ADMIN: [['#/admin', 'chart', 'Statistika', 'Statistika', 1], ['#/admin/tickets', 'help', 'Murojaat va shikoyatlar', 'Murojaat', 1], ['#/admin/doctors', 'steth', 'Shifokorlar', 'Shifokor', 1], ['#/admin/users', 'users', 'Foydalanuvchilar', 'Odamlar', 0],
     ['#/admin/reviews', 'star', 'Baholar va fikrlar', 'Baholar', 0], ['#/admin/medicines', 'pill', 'Dorilar va AI', 'Dorilar', 0], ['#/admin/reports', 'file', 'Hisobotlar', 'Hisobot', 1], ['#/admin/audit', 'shield', 'Audit jurnali', 'Audit', 0], ['#/admin/profile', 'user', 'Profil', 'Profil', 1]]
 };
@@ -205,7 +199,7 @@ export function shell(content, opts = {}) {
     '</nav><div class="side-foot">' + langSwitch('sm') + '<div class="row nw" style="gap:8px">' + me + '<button class="icon-btn"' + (guest ? ' hidden' : '') + ' data-act="logout" aria-label="' + esc(t('Chiqish')) + '" title="' + esc(t('Chiqish')) + '">' + icon('out', 18) + '</button></div></div>' + ornament('side-orn') + '</aside>';
   const tabs = nav.filter((n) => n[4]);
   const tabbar = '<nav class="tabbar glass" aria-label="' + esc(t('Pastki menyu')) + '">' + tabs.map(([href, ic, label, short, kind]) => kind === 'fab'
-    ? '<button class="fab" data-act="go" data-to="' + href + '" aria-label="' + esc(t(label)) + '">' + icon('plus', 26, 2.6) + '</button>'
+    ? '<button class="fab" data-act="go" data-to="' + href + '" aria-label="' + esc(t(label)) + '">' + icon(ic === 'plus' ? 'plus' : ic, 26, ic === 'plus' ? 2.6 : 2) + '</button>'
     : '<button data-act="go" data-to="' + href + '"' + (isOn(href) ? ' aria-current="page"' : '') + '>' + icon(ic, 22) + '<span>' + esc(t(short)) + '</span></button>').join('') + '</nav>';
   const drawerHtml = drawer.open ? '<div class="overlay" data-act="menuClose"></div><aside class="drawer glass" role="dialog" aria-label="' + esc(t('Menyu')) + '"><div class="row between">' + logo() + '<button class="icon-btn" data-act="menuClose" aria-label="' + esc(t('Yopish')) + '">' + icon('x', 18) + '</button></div>' +
     '<nav class="navlist">' + nav.map(([href, ic, label], i) => '<button class="navlink" style="--d:' + i + '" data-act="menuGo" data-to="' + href + '"' + (isOn(href) ? ' aria-current="page"' : '') + '>' + icon(ic, 20) + '<span>' + esc(t(label)) + '</span></button>').join('') + '</nav>' +

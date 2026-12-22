@@ -1,6 +1,10 @@
-import { esc, icon, session, app, api, go, toast, errMsg, spinner, fmtDate, fmtDay, fmtTime, fmtDayLong, ago, fmtPhone, fmtSize, fmtMoney, dayKey, sevPill, statusPill, apptPill, presencePill, stars, emergency, skeletons, empty, poller, downloadFile, downloadCsv, openFile, catalog, t, theme, avatar, confirmSheet, promptSheet, PRESENCE_LABEL, APPT_STATUS, SEV_LABEL } from '../core.js';
+import { esc, icon, session, app, api, go, toast, errMsg, spinner, fmtDate, fmtDay, fmtTime, fmtDayLong, ago, fmtPhone, fmtSize, fmtMoney, dayKey, sevPill, statusPill, apptPill, presencePill, stars, emergency, skeletons, empty, poller, downloadFile, downloadCsv, openFile, catalog, t, theme, avatar, lang, LANGS, confirmSheet, promptSheet, PRESENCE_LABEL, APPT_STATUS, SEV_LABEL } from '../core.js';
+import { devLine } from './welcome.js';
+import { answered } from '../../shared/questions.js';
+import { muscleAt } from '../../shared/muscles.js';
+import { findDrugs } from '../drug-search.js';
 import { shell, sectionHead } from '../ui.js';
-import { chatBox, rxCard, securityCard, changePassword, photoBlock, photoActions, accountActions } from './patient.js';
+import { rxCard, securityCard, changePassword, photoBlock, photoActions, accountActions, setCard, saveButton } from './patient.js';
 import { barChart, donut, kpi } from '../charts.js';
 import { SEGMENT_NAMES, PAIN_KINDS, DURATIONS, SYMPTOMS, DANGER_FLAGS, WEEKDAYS, painColor, safetyCheck, interactions, segmentSide, icdTitle, ICD_PATTERN } from '/shared/clinical.js';
 
@@ -53,7 +57,7 @@ export function doctorHome() {
         '<h2>' + esc(t('Bugun {n} bemor sizni kutmoqda', { n: st ? st.today.waiting + st.today.visitsLeft : '…' })) + '</h2><p>' + esc(t(d.specialty)) + '</p></div></section>' + presenceSwitch(d.presence);
       const tile = (href, art, label) => '<a class="dev" href="' + href + '"><b>' + esc(t(label)) + '</b><img class="dev-art" src="/img/d-' + art + '.jpg" alt=""></a>';
       const devs = '<div class="devs">' + tile('#/doctor/queue', 'queue', 'Navbat') + tile('#/doctor/visits', 'clock', 'Qabul') + tile('#/doctor/stats', 'chart', 'Statistika') +
-        tile('#/doctor/done', 'folder', 'Tarix') + tile('#/doctor/schedule', 'plan', 'Ish jadvali') + tile('#/doctor/profile', 'badge', 'Profil') + '</div>';
+        tile('#/doctor/done', 'folder', 'Tarix') + tile('#/doctor/schedule', 'plan', 'Ish jadvali') + '<a class="dev" href="#/doctor/chats"><b>' + esc(t('Chatlar')) + '</b><img class="dev-art" src="/img/i-chat.jpg" alt=""></a>' + '</div>';
       if (!st) return shell('<div class="col g20">' + hero + (s.error ? '<div class="alert err">' + esc(s.error) + '</div>' : skeletons(3)) + '</div>', { title: t('Bosh sahifa') });
       const kpis = '<div class="grid g4 keep2">' + kpi(st.today.waiting, t('Onlayn navbatda'), icon('list', 18), st.today.waiting ? 'tone-blue' : '') + kpi(st.today.visitsLeft, t('Bugungi qabullar (qolgan)'), icon('calendar', 18), '', esc(t('jami {n}', { n: st.today.visits }))) +
         kpi(st.today.diagnoses + st.today.done, t('Bugun yakunlandi'), icon('check', 18), 'tone-mint') + kpi(st.rating.avg ? st.rating.avg.toFixed(1) : '—', t('Reyting'), icon('star', 18), 'tone-amber', esc(t('{n} ta baho', { n: st.rating.count }))) + '</div>';
@@ -80,7 +84,7 @@ export function doctorWorkspace(params) {
   const s = {
     filter: params.filter || 'mine', queue: null, stats: null, id: params.id ? Number(params.id) : null, c: null, msgs: [], draft: '', sending: false,
     view: 'front', seg: null, tab: 'dx', reviewed: false, aiLoading: false, rejecting: false, rejectNote: '', form: null, saving: false, formErr: '',
-    cancel: false, cancelReason: '', meds: [], icd: [], busy: false, error: ''
+    cancel: false, cancelReason: '', meds: [], icd: [], busy: false, error: '', drugq: ''
   };
   const base = s.filter === 'done' ? '#/doctor/done' : '#/doctor/queue';
   let stopQ = null, stopC = null;
@@ -94,6 +98,12 @@ export function doctorWorkspace(params) {
     const msgs = c.doctor && c.doctor.id === session.user.id ? await api('/consultations/' + s.id + '/messages') : [];
     const changed = JSON.stringify(c) !== JSON.stringify(s.c) || msgs.length !== s.msgs.length;
     s.c = c; s.msgs = msgs; if (changed) app.render();
+  };
+  /** Writing to a patient who is still waiting takes them from the queue first. */
+  const take = async () => {
+    if (s.c.doctor) return;
+    await api('/consultations/' + s.id + '/assign', { method: 'POST' });
+    await loadCase(); loadQueue().catch(() => {});
   };
   const medById = (id) => s.meds.find((m) => m.id === Number(id));
   const emptyForm = () => ({ icd10: '', title: '', description: '', recommendations: '', redFlags: t('Harorat 3 kundan ortiq tushmasa') + '\n' + t('Nafas qisilsa yoki og‘riq keskin kuchaysa'), items: [], fromAi: false });
@@ -117,6 +127,14 @@ export function doctorWorkspace(params) {
     s.saving = false; app.render();
   };
 
+  const suggestions = () => {
+    const q = s.drugq.trim();
+    if (!q) return '';
+    const found = findDrugs(s.meds, q);
+    return found.length ? found.map((m) => '<button type="button" data-act="drugPick" data-id="' + m.id + '"><b>' + esc(m.name) + (m.strength ? ' ' + esc(m.strength) : '') + '</b><span>' + esc(t(m.form)) + '</span></button>').join('')
+      : '<p class="sm muted">' + esc(t('Bunday dori topilmadi.')) + '</p>';
+  };
+
   function queueHtml() {
     const items = s.queue;
     const head = '<div class="row between"><h2 class="queue-title">' + esc(t(s.filter === 'done' ? 'Yakunlangan' : 'Onlayn navbat')) + '</h2><span class="pill">' + (items ? items.length : '…') + '</span></div>' +
@@ -137,22 +155,39 @@ export function doctorWorkspace(params) {
     const c = s.c;
     if (!c) return '<section class="ws-center">' + (s.id ? skeletons(2) : empty('list', t('Navbatdan bemorni tanlang'), t('Shoshilinch murojaatlar ro‘yxat boshida turadi.'))) + '</section>';
     const p = c.patient; const mine = c.doctor && c.doctor.id === session.user.id; const free = !c.doctor;
-    return '<section class="ws-center col g20" aria-label="' + esc(t('Bemor kartasi')) + '">' +
-      '<div class="glass card col"><div class="row between top"><div class="row nw" style="gap:14px">' + avatar({ id: mine ? c.patientId : null, fullName: p.fullName, photo: mine ? c.patientPhoto : null }, { size: 56, private: true }) + '<div><h2 style="font-size:22px">' + esc(p.fullName) + '</h2><p class="sm muted">' + esc((p.age ?? '—') + ' ' + t('yosh') + ' · ' + gender(p.gender)) + (p.pregnant ? ' · ' + esc(t('homilador')) : '') + ' · ' + fmtDate(c.createdAt) + '</p></div></div><div class="row">' + sevPill(c.severity) + statusPill(c.status) + '</div></div>' +
-      '<div class="kv"><div><span>' + esc(t('Harorat')) + '</span><b>' + (c.temperature ? c.temperature + ' °C' : '—') + '</b></div><div class="' + (p.allergies ? 'alert-cell' : '') + '"><span>' + esc(t('Allergiya')) + '</span><b>' + esc(p.allergies || t('Yo‘q')) + '</b></div><div><span>' + esc(t('Surunkali')) + '</span><b>' + esc(p.chronic || t('Yo‘q')) + '</b></div><div><span>' + esc(t('Qon guruhi')) + '</span><b>' + esc(p.bloodType || '—') + '</b></div></div>' +
-      '<div class="well sm"><b>' + esc(t('Baholash:')) + '</b> ' + esc(c.triageReasons.map((r) => t(r)).join('; ')) + '</div>' +
+    const open = !['CLOSED', 'CANCELLED'].includes(c.status);
+    const cell = (label, value, cls = '') => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th>' + esc(t(label)) + '</th><td>' + value + '</td></tr>';
+    const part = (n, title, body) => (body ? '<section><h4>' + n + '. ' + esc(t(title)) + '</h4>' + body + '</section>' : '');
+    // the answers, place by place: what was "yes" stands out, the rest is one quiet line
+    const answers = c.segments.map((x) => {
+      const list = answered(x), yes = list.filter((r) => r.yes), no = list.filter((r) => !r.yes);
+      return !list.length ? '' : '<div class="pp-q"><b>' + esc(t(SEGMENT_NAMES[x.code])) + '</b>' +
+        (yes.length ? '<ul>' + yes.map((r) => '<li class="' + (r.urgent ? 'urgent' : '') + '">' + esc(r.text) + ' <em>Ha</em></li>').join('') + '</ul>' : '') +
+        (no.length ? '<p>' + esc(t('Yo‘q javoblar:')) + ' ' + no.map((r) => esc(r.text.replace(/\?$/, ''))).join('; ') + '.</p>' : '') + '</div>';
+    }).join('');
+    const extra = [c.symptoms.length ? '<p><b>' + esc(t('Belgilar:')) + '</b> ' + esc(c.symptoms.map((k) => t(SYMPTOMS[k])).join(', ')) + '</p>' : '',
+      c.flags.length ? '<p class="urgent"><b>' + esc(t('Xavfli belgilar:')) + '</b> ' + esc(c.flags.map((k) => t(DANGER_FLAGS[k])).join(', ')) + '</p>' : ''].join('');
+    const places = '<table class="pp-places"><thead><tr><th>' + esc(t('Joy')) + '</th><th>' + esc(t('Og‘riq')) + '</th><th>' + esc(t('Turi')) + '</th><th>' + esc(t('Qachondan')) + '</th></tr></thead><tbody>' +
+      c.segments.map((x) => '<tr data-act="segPick" data-code="' + x.code + '"' + (s.seg === x.code ? ' class="on"' : '') + '><td><b>' + esc(t(SEGMENT_NAMES[x.code])) + '</b> ' + esc(sideLabel(x.code)) + (x.spot ? '<br><span class="pp-muted">' + esc(muscleAt(x.code, x.spot)) + '</span>' : '') + '</td><td><b style="color:' + painColor(x.pain) + '">' + x.pain + '/10</b></td><td>' + esc(t(PAIN_KINDS[x.kind] || x.kind)) + '</td><td>' + esc(t(DURATIONS[x.dur])) + '</td></tr>').join('') + '</tbody></table>';
+    let n = 0;
+    return '<section class="ws-center col g16" aria-label="' + esc(t('Bemor kartasi')) + '">' +
+      '<article class="paper">' +
+      '<header class="pp-head"><div><small>MedAssist</small><h2>' + esc(t('Bemor varaqasi')) + '</h2><span>№ ' + c.id + ' · ' + fmtDate(c.createdAt) + '</span></div><div class="pp-marks">' + sevPill(c.severity) + statusPill(c.status) + '</div></header>' +
+      '<div class="pp-who">' + avatar({ id: mine ? c.patientId : null, fullName: p.fullName, photo: mine ? c.patientPhoto : null }, { size: 56, private: true }) + '<div><b>' + esc(p.fullName) + '</b><span>' + esc((p.age ?? '—') + ' ' + t('yosh') + ' · ' + gender(p.gender)) + (p.pregnant ? ' · ' + esc(t('homilador')) : '') + '</span>' + (mine && p.phone ? '<span>' + fmtPhone(p.phone) + '</span>' : '') + '</div></div>' +
+      '<table class="pp-kv"><tbody>' + cell('Allergiya', esc(p.allergies || t('Yo‘q')), p.allergies ? 'urgent' : '') + cell('Surunkali', esc(p.chronic || t('Yo‘q'))) + cell('Qon guruhi', esc(p.bloodType || '—')) + cell('Harorat', c.temperature ? c.temperature + ' °C' : '—') + '</tbody></table>' +
+      part(++n, 'Shikoyat', c.complaint ? '<p class="pp-text">' + esc(c.complaint) + '</p>' : '<p class="pp-muted">' + esc(t('Yozilmagan.')) + '</p>') +
+      part(++n, 'Belgilangan joylar', places + extra) +
+      (answers ? part(++n, 'Savol-javoblar', answers) : '') +
+      part(++n, 'Dastlabki baholash', '<p>' + esc(c.triageReasons.map((r) => t(r)).join('; ') || '—') + '</p>') +
+      (c.files.length ? part(++n, 'Ilovalar', '<div class="row">' + c.files.map((f) => '<button class="btn btn-sm" data-act="file" data-id="' + f.id + '">' + icon('file', 16) + esc(f.name) + ' <span class="faint">' + fmtSize(f.size) + '</span></button>').join('') + '</div>') : '') +
+      part(++n, 'Tana xaritasi', '' +
+        // the same <body-map> the patient marked, read only
+        '<div class="pp-map"><body-map id="docmap" view="' + s.view + '" theme="light" readonly no-controls no-list></body-map></div>') +
+      '</article>' +
       (c.requestedDoctor && free ? '<div class="alert info sm">' + icon('user', 18) + '<div>' + esc(t('Bemor aynan sizni tanlagan')) + '</div></div>' : '') +
       (free && ['NEW', 'AI_DRAFTED'].includes(c.status) ? '<button class="btn btn-primary btn-lg" data-act="assign"' + (s.busy ? ' disabled' : '') + '>' + (s.busy ? spinner() : icon('check', 18, 2.6) + esc(t('Navbatdan olish'))) + '</button>' : '') +
-      (mine && p.phone && !['CLOSED', 'CANCELLED'].includes(c.status) ? '<a class="btn" href="tel:+' + esc(p.phone) + '">' + icon('phone', 18) + esc(t('Bemorga qo‘ng‘iroq')) + ' · ' + fmtPhone(p.phone) + '</a>' : '') + '</div>' +
-      '<div class="glass card col"><div class="row between"><h3>' + esc(t('Belgilangan joylar')) + '</h3><div class="seg" role="group" aria-label="' + esc(t('Ko‘rinish')) + '"><button data-act="view" data-v="front" aria-pressed="' + (s.view === 'front') + '">' + esc(t('Old')) + '</button><button data-act="view" data-v="back" aria-pressed="' + (s.view === 'back') + '">' + esc(t('Orqa')) + '</button></div></div>' +
-      // Bemor xuddi shu <body-map> komponentida belgilagan — shifokor ham aynan shu ko'rinishni ko'rsin (faqat o'qish uchun).
-      '<div class="pt-grid"><div class="col g6"><body-map id="docmap" view="' + s.view + '" theme="' + (theme.isDark() ? 'dark' : 'light') + '" readonly no-controls no-list></body-map></div><div class="col g6">' +
-      c.segments.map((x) => '<button class="item flat" data-act="segPick" data-code="' + x.code + '" aria-pressed="' + (s.seg === x.code) + '"><span class="bar" style="background:' + painColor(x.pain) + '"></span><span class="grow"><b>' + esc(t(SEGMENT_NAMES[x.code])) + '</b> <span class="xs faint">' + esc(sideLabel(x.code)) + '</span><br><span class="sm muted">' + esc(t(PAIN_KINDS[x.kind])) + ' · ' + esc(t(DURATIONS[x.dur])) + '</span></span><b style="color:' + painColor(x.pain) + '">' + x.pain + '/10</b></button>').join('') +
-      (c.symptoms.length ? '<p class="sm"><span class="faint">' + esc(t('Belgilar:')) + '</span> ' + esc(c.symptoms.map((k) => t(SYMPTOMS[k])).join(', ')) + '</p>' : '') +
-      (c.flags.length ? '<p class="sm" style="color:var(--coral-ink)"><b>' + esc(t('Xavfli belgilar:')) + '</b> ' + esc(c.flags.map((k) => t(DANGER_FLAGS[k])).join(', ')) + '</p>' : '') + '</div></div>' +
-      (c.complaint ? '<div class="well"><span class="xs faint b">' + esc(t('SHIKOYAT')) + '</span><p>' + esc(c.complaint) + '</p></div>' : '') +
-      (c.files.length ? '<div class="row">' + c.files.map((f) => '<button class="btn btn-sm" data-act="file" data-id="' + f.id + '">' + icon('file', 16) + esc(f.name) + ' <span class="faint">' + fmtSize(f.size) + '</span></button>').join('') + '</div>' : '') + '</div>' +
-      (mine ? '<div class="glass card col">' + chatBox(s, 'DOCTOR', !['CLOSED', 'CANCELLED'].includes(c.status)) + '</div>' : '') + '</section>';
+      (mine || (free && ['NEW', 'AI_DRAFTED'].includes(c.status)) ? '<div class="row" style="gap:8px">' + (c.status !== 'DIAGNOSED' && open ? '<button class="btn btn-primary grow" data-act="writeRx">' + icon('pill', 18) + esc(t('Dori yozish')) + '</button>' : '') + '<button class="btn grow" data-act="writeChat">' + icon('chat', 18) + esc(t('Bemorga yozish')) + (s.msgs.length ? ' · ' + s.msgs.length : '') + '</button>' + (p.phone && open ? '<a class="btn grow" href="tel:+' + esc(p.phone) + '">' + icon('phone', 18) + esc(t('Qo‘ng‘iroq')) + '</a>' : '') + '</div>' : '') +
+      '</section>';
   }
 
   function aiHtml(c, mine) {
@@ -211,10 +246,10 @@ export function doctorWorkspace(params) {
       '<label class="field"><span>' + esc(t('Tavsif')) + '</span><textarea class="input" id="f-desc" data-bind="f.description" style="min-height:70px">' + esc(f.description) + '</textarea></label>' +
       '<label class="field"><span>' + esc(t('Maslahatlar (har biri yangi qatorda)')) + '</span><textarea class="input" id="f-rec" data-bind="f.recommendations">' + esc(f.recommendations) + '</textarea></label>' +
       '<label class="field"><span>' + esc(t('Xavfli belgilar (har biri yangi qatorda)')) + '</span><textarea class="input" id="f-flags" data-bind="f.redFlags" style="min-height:70px">' + esc(f.redFlags) + '</textarea></label>' +
-      '<div class="row between"><h4>' + esc(t('Retsept')) + '</h4><button class="btn btn-sm" data-act="addItem">' + icon('plus', 16) + esc(t('Dori qo‘shish')) + '</button></div>' +
+      '<h4>' + esc(t('Retsept')) + '</h4><div class="drug-box"><input class="input" type="search" id="drugq" data-bind="drugq" autocomplete="off" placeholder="' + esc(t('Dori nomini yozing…')) + '" value="' + esc(s.drugq) + '" aria-label="' + esc(t('Dori qidirish')) + '"><div class="drug-sugg" id="druglist" aria-live="polite">' + suggestions() + '</div></div>' +
       f.items.map((it, i) => { const m = medById(it.medicineId) || {}; const ch = checks[i];
         return '<div class="col g6"><div class="rx-row">' +
-          '<label class="field full"><span>' + esc(t('Dori')) + '</span><select class="input" id="it-m-' + i + '" data-bind="item.' + i + '.medicineId">' + s.meds.map((x) => '<option value="' + x.id + '"' + (x.id === Number(it.medicineId) ? ' selected' : '') + '>' + esc(x.name + ' ' + x.strength + ' · ' + t(x.form)) + '</option>').join('') + '</select></label>' +
+          '<div class="full drug-name"><b>' + esc((m.name || '') + ' ' + (m.strength || '')) + '</b> <span class="sm muted">' + esc(t(m.form || '')) + '</span></div>' +
           (m.mg ? '<label class="field"><span>' + esc(t('Doza, mg')) + '</span><input class="input" id="it-d-' + i + '" data-bind="item.' + i + '.doseMg" inputmode="numeric" value="' + esc(it.doseMg) + '"></label>' : '<label class="field"><span>' + esc(t('Doza')) + '</span><input class="input" id="it-d-' + i + '" data-bind="item.' + i + '.dosage" value="' + esc(it.dosage) + '"></label>') +
           '<label class="field"><span>' + esc(t('Marta/kun')) + '</span><input class="input" id="it-t-' + i + '" data-bind="item.' + i + '.timesPerDay" inputmode="numeric" value="' + esc(it.timesPerDay) + '"></label>' +
           '<label class="field"><span>' + esc(t('Kun')) + '</span><input class="input" id="it-n-' + i + '" data-bind="item.' + i + '.durationDays" inputmode="numeric" value="' + esc(it.durationDays) + '"></label>' +
@@ -243,6 +278,7 @@ export function doctorWorkspace(params) {
       el.addEventListener('area-click', (e) => { s.seg = s.seg === e.detail.code ? null : e.detail.code; app.render(); });
     },
     bind(k, v) {
+      if (k === 'drugq') { s.drugq = v; const n = document.getElementById('druglist'); if (n) n.innerHTML = suggestions(); return; }
       if (k.startsWith('f.')) { s.form[k.slice(2)] = v; if (k === 'f.icd10') { const code = String(v).trim().toUpperCase(); if (icdTitle(code) && !s.form.title) { s.form.title = icdTitle(code); app.render(); } } return; }
       if (k.startsWith('item.')) {
         const [, i, field] = k.split('.'); const it = s.form.items[Number(i)];
@@ -280,7 +316,17 @@ export function doctorWorkspace(params) {
       async aiApprove() { if (!s.reviewed) return; await submitDx(formFromAi(s.c.ai), 'APPROVED'); },
       manual() { s.form = emptyForm(); s.formErr = ''; app.render(); },
       formClose() { s.form = null; s.formErr = ''; app.render(); },
-      addItem() { const m = s.meds[0]; s.form.items.push({ medicineId: m.id, doseMg: m.mg || '', dosage: m.mg ? '' : (m.unitDose || ''), timesPerDay: 3, durationDays: 3, instructions: '' }); app.render(); },
+      drugPick(el) {
+        const m = medById(el.dataset.id);
+        s.form.items.push({ medicineId: m.id, doseMg: m.mg || '', dosage: m.mg ? '' : (m.unitDose || ''), timesPerDay: 3, durationDays: 3, instructions: '' });
+        s.drugq = ''; app.render();
+      },
+      async writeRx() {
+        await take();
+        s.form = s.form || emptyForm(); s.formErr = ''; app.render();
+        setTimeout(() => { const n = document.getElementById('drugq'); if (n) { n.scrollIntoView({ block: 'center' }); n.focus(); } }, 50);
+      },
+      async writeChat() { await take(); go('#/doctor/chat/' + s.id); },
       rmItem(el) { s.form.items.splice(Number(el.dataset.i), 1); app.render(); },
       async saveDx() { await submitDx(s.form, s.form.fromAi ? 'MODIFIED' : undefined); },
       async rxCancelOpen() {
@@ -473,19 +519,36 @@ const DOCTOR_PROFILE_MENU = [
   ['prices', 'wallet', 'Narxlar', 'Onlayn va klinikadagi qabul narxi'],
   ['security', 'lock', 'Xavfsizlik va sozlamalar', 'Parol, til, bildirishnoma, chiqish']
 ];
+/** What the doctor has done: open and finished cases, today's visits, what patients wrote. */
+const HISTORY_TABS = [['mine', 'user', 'Faol'], ['done', 'check', 'Yakunlangan'], ['visits', 'calendar', 'Qabullar'], ['reviews', 'star', 'Sharhlar']];
+function historyBody(f) {
+  const h = f.history;
+  const tabs = '<div class="med-tabs">' + HISTORY_TABS.map(([v, ic, label]) => '<button type="button" data-act="histTab" data-v="' + v + '" aria-pressed="' + (f.tab === v) + '">' + icon(ic, 20) + '<span>' + esc(t(label)) + '</span>' + (h && h[v].length ? '<b>' + h[v].length + '</b>' : '') + '</button>').join('') + '</div>';
+  if (!h) return tabs + skeletons(3);
+  const item = (href, ic, title, sub, extra = '') => '<a class="set-card set-link" href="' + href + '"><header><span class="set-ic">' + icon(ic, 20) + '</span><div><h3>' + esc(title) + '</h3><p>' + esc(sub) + '</p></div></header>' + extra + '</a>';
+  const cases = (list, base) => list.map((c) => item(base + c.id, 'user', (c.patient && c.patient.fullName) || '', (c.segments || []).map((x) => SEGMENT_NAMES[x.code] || x.code).join(', ') + ' · ' + ago(c.updatedAt), sevPill(c.severity)));
+  const rows = f.tab === 'mine' ? cases(h.mine, '#/doctor/c/') : f.tab === 'done' ? cases(h.done, '#/doctor/done/c/')
+    : f.tab === 'visits' ? h.visits.map((a) => item('#/doctor/visits', 'calendar', (a.patient && a.patient.fullName) || '', fmtTime(a.startAt) + ' · ' + fmtDay(a.startAt), apptPill(a.status)))
+      : h.reviews.map((r) => '<div class="set-card"><header><span class="set-ic">' + icon('star', 20) + '</span><div><h3>' + esc(r.author) + '</h3><p>' + esc(fmtDay(r.createdAt)) + '</p></div></header>' + stars(r.rating, 16) + (r.comment ? '<p class="sm">' + esc(r.comment) + '</p>' : '') + '</div>');
+  return tabs + (rows.length ? rows.join('') : empty('list', t('Hozircha hech narsa yo‘q')));
+}
 /** Profil → bitta menyu + har bir bo‘lim o‘z alohida sahifasida (o‘z URL bilan). */
 export function doctorProfile(params = {}) {
   const section = params.section || 'menu';
   const u0 = session.user; const d0 = u0.doctor;
-  const f = { fullName: u0.fullName, specialtyId: String(d0.specialtyId), licenseNumber: d0.licenseNumber, experienceYears: String(d0.experienceYears), clinicName: d0.clinicName || '', clinicAddress: d0.clinicAddress || '', clinicLat: d0.clinicLat ?? '', clinicLng: d0.clinicLng ?? '', priceOnline: String(d0.priceOnline || ''), priceVisit: String(d0.priceVisit || ''), bio: d0.bio || '', specialties: [], saving: false, locating: false, current: '', next: '', pwSaving: false, photoBusy: false, qr: '' };
+  const f = { fullName: u0.fullName, specialtyId: String(d0.specialtyId), licenseNumber: d0.licenseNumber, experienceYears: String(d0.experienceYears), clinicName: d0.clinicName || '', clinicAddress: d0.clinicAddress || '', clinicLat: d0.clinicLat ?? '', clinicLng: d0.clinicLng ?? '', priceOnline: String(d0.priceOnline || ''), priceVisit: String(d0.priceVisit || ''), bio: d0.bio || '', specialties: [], saving: false, locating: false, current: '', next: '', pwSaving: false, photoBusy: false, pwOpen: false, qr: '', tab: 'mine', history: null };
   return {
     title: 'Profil',
     html() {
       const u = session.user; const d = u.doctor;
       const ST = { VERIFIED: ['Tasdiqlangan', 'ok'], PENDING: ['Tekshirilmoqda', 'warn'], BLOCKED: ['Bloklangan', 'err'] };
-      if (section === 'security') return shell('<div class="col g20" style="max-width:640px">' + securityCard(f) + '</div>', { title: t('Xavfsizlik va sozlamalar'), back: '#/doctor/profile' });
+      const page = (inner, title) => shell('<div class="col g16 set-page">' + inner + '</div>', { title: t(title), back: '#/doctor/profile' });
+      if (section === 'security') return page(securityCard(f), 'Sozlamalar');
+      if (section === 'history') return page(historyBody(f), 'Faoliyat tarixi');
       if (section === 'menu') {
-        const rows = '<div class="m-list">' + DOCTOR_PROFILE_MENU.map(([key, ic, label]) => '<a href="#/doctor/profile/' + key + '">' + icon(ic, 20) + '<span>' + esc(t(label)) + '</span>' + icon('next', 16) + '</a>').join('') + '</div>';
+        const row = (href, ic, label, right = '') => '<a href="' + href + '">' + icon(ic, 20) + '<span>' + esc(t(label)) + '</span>' + (right ? '<em>' + esc(right) + '</em>' : '') + icon('next', 16) + '</a>';
+        const rows = '<div class="m-list">' + row('#/doctor/profile/personal', 'user', 'Shaxsiy ma’lumotlar') + row('#/doctor/profile/history', 'list', 'Faoliyat tarixi') + row('#/doctor/profile/clinic', 'building', 'Klinika va manzil') + row('#/doctor/profile/prices', 'wallet', 'Narxlar') + row('#/notifications', 'bell', 'Bildirishnomalar') +
+          row('#/doctor/profile/security', 'settings', 'Sozlamalar', ((LANGS.find((x) => x[0] === lang()) || LANGS[0])[2])) + row('#/support', 'help', 'Yordam') + '</div>';
         const validUntil = fmtDay(u0.createdAt + 3 * 365 * 86400000);
         const cell = (label, value, cls = '') => '<div class="mid-cell ' + cls + '"><small>' + esc(t(label)) + '</small><b>' + esc(value || '—') + '</b></div>';
         const card = '<section class="mid doc" aria-label="' + esc(t('Shifokor guvohnomasi')) + '"><header><span class="mid-logo">' + icon('plus', 20, 3) + '</span><span class="mid-brand"><b>MedAssist</b><small>' + esc(t('TELEMEDITSINA ILOVASI')) + '</small></span>' +
@@ -493,9 +556,9 @@ export function doctorProfile(params = {}) {
           '<div class="mid-grid"><div class="mid-photo">' + avatar(u, { size: 84 }) + '</div><div class="mid-fields">' + cell('F.I.Sh.', u.fullName, 'wide') + cell('Ixtisosligi', t(d.specialty)) + cell('Tajriba', d.experienceYears ? t('{n} yil', { n: d.experienceYears }) : '') + cell('Litsenziya', d.licenseNumber, 'blood wide') + '</div></div>' +
           '<div class="mid-foot"><div class="mid-info"><span>' + icon('shield', 14, 2.4) + esc(t('Amal qiladi')) + ': <b>' + esc(validUntil) + '</b></span><strong>ID: MA-SH-' + String(u.id).padStart(6, '0') + '</strong></div>' + (f.qr ? '<div class="mid-qr">' + f.qr + '</div>' : '') + '</div>' +
           '<p class="mid-note">MedAssist Telemedicine ID • O‘zbekiston</p></section>';
-        return shell('<div class="col g20" style="max-width:640px">' + card + '<div class="glass card lg col g20">' + photoBlock(u, f, false) + '<p class="xs muted">' + esc(t('Oq xalatda, och fonda tushgan rasm qo‘ying — bemorlar shuni ko‘radi.')) + '</p>' +
-          '<div class="row" style="gap:8px">' + '<span class="pill ' + ST[d.status][1] + '">' + icon('shield', 13) + esc(t(ST[d.status][0])) + '</span>' + presencePill(d.presence) + '</div></div>' +
-          rows + '</div>', { title: t('Profil'), subtitle: esc(t('Bemorlar ko‘radigan ma’lumotlar')), back: '#/doctor' });
+        return shell('<div class="col g16 set-page">' + card + '<div class="set-card">' + photoBlock(u, f, false) + '<p class="xs muted">' + esc(t('Oq xalatda, och fonda tushgan rasm qo‘ying — bemorlar shuni ko‘radi.')) + '</p>' +
+          '<div class="row" style="gap:8px"><span class="pill ' + ST[d.status][1] + '">' + icon('shield', 13) + esc(t(ST[d.status][0])) + '</span>' + presencePill(d.presence) + '</div></div>' +
+          rows + '<button class="btn btn-danger btn-block" data-act="logout">' + icon('out', 18) + esc(t('Chiqish')) + '</button>' + devLine() + '</div>', { title: t('Profil va sozlamalar'), back: '#/doctor' });
       }
       const personalTab = '<label class="field"><span>' + esc(t('Ism va familiya')) + '</span><input class="input" id="fullName" data-bind="fullName" value="' + esc(f.fullName) + '"></label>' +
         '<div class="grid g2"><label class="field"><span>' + esc(t('Mutaxassislik (yo‘nalish)')) + '</span><select class="input" id="specialtyId" data-bind="specialtyId">' + f.specialties.map((x) => '<option value="' + x.id + '"' + (String(x.id) === f.specialtyId ? ' selected' : '') + '>' + esc(t(x.name)) + '</option>').join('') + '</select></label>' +
@@ -509,15 +572,14 @@ export function doctorProfile(params = {}) {
         '<div class="hr"></div><h4 style="margin:0">' + esc(t('Litsenziya nusxasi')) + '</h4><span class="sm muted">' + esc(t(d.licenseFileId ? 'Yuklangan.' : 'Yuklanmagan.')) + '</span><label class="btn btn-sm" style="align-self:flex-start;cursor:pointer">' + icon('clip', 16) + esc(t('Fayl yuklash')) + '<input type="file" class="sr" data-file="license" accept="image/jpeg,image/png,application/pdf"></label>';
       const pricesTab = '<div class="grid g2"><label class="field"><span>' + esc(t('Onlayn tashxis narxi, so‘m')) + '</span><input class="input" id="priceOnline" data-bind="priceOnline" inputmode="numeric" value="' + esc(f.priceOnline) + '" placeholder="0"></label><label class="field"><span>' + esc(t('Klinikada qabul narxi, so‘m')) + '</span><input class="input" id="priceVisit" data-bind="priceVisit" inputmode="numeric" value="' + esc(f.priceVisit) + '" placeholder="0"></label></div>';
       const TITLES = { personal: 'Shaxsiy ma’lumotlar', clinic: 'Klinika va manzil', prices: 'Narxlar' };
-      const body = { personal: personalTab, clinic: clinicTab, prices: pricesTab }[section] || personalTab;
-      return shell('<div class="glass card lg col g20" style="max-width:640px"><div class="col g20">' + body + '</div>' +
-        '<button class="btn btn-primary btn-lg" data-act="save"' + (f.saving ? ' disabled' : '') + '>' + (f.saving ? spinner() : icon('check', 18, 2.6) + esc(t('Saqlash'))) + '</button></div>',
-        { title: t(TITLES[section] || 'Shaxsiy ma’lumotlar'), back: '#/doctor/profile' });
+      const body = { personal: setCard('user', 'Asosiy ma’lumotlar', 'Bemorlar ko‘radigan ma’lumotlar', personalTab), clinic: setCard('building', 'Klinika va manzil', '', clinicTab), prices: setCard('wallet', 'Narxlar', 'Bo‘sh qoldirsangiz, bepul deb ko‘rsatiladi', pricesTab) }[section] || setCard('user', 'Asosiy ma’lumotlar', '', personalTab);
+      return page(body + saveButton(f), TITLES[section] || 'Shaxsiy ma’lumotlar');
     },
     bind(k, v) { f[k] = v; },
     on: {
       ...gateActions, ...photoActions(f), ...accountActions(f),
       changePw: () => changePassword(f),
+      histTab(el) { f.tab = el.dataset.v; app.render(); },
       locate() {
         if (!navigator.geolocation) { toast(t('Brauzeringiz joylashuvni aniqlay olmaydi'), 'err'); return; }
         f.locating = true; app.render();
@@ -536,6 +598,13 @@ export function doctorProfile(params = {}) {
       }
     },
     async mount() {
+      if (section === 'history') {
+        const got = await Promise.allSettled([api('/doctor/queue?filter=mine'), api('/doctor/queue?filter=done'), api('/doctor/appointments'), api('/doctor/reviews')]);
+        const [mine, done, visits, reviews] = got.map((x) => (x.status === 'fulfilled' ? x.value : null));
+        f.history = { mine: ((mine && mine.items) || []).filter((c) => c.doctorId === session.user.id), done: (done && done.items) || [], visits: (visits && visits.items) || [], reviews: reviews || [] };
+        app.render();
+        return;
+      }
       f.specialties = (await catalog()).specialties;
       if (section === 'menu') api('/me/qr').then((r) => { f.qr = r.svg; app.render(); }).catch(() => {});
       app.render();

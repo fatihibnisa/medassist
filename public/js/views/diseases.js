@@ -44,7 +44,7 @@ export function diseasesView() {
       let list = LIST;
       if (s.code) { const areas = areasOf(s.code); list = list.filter((d) => d.areas.some((a) => areas.includes(a))); }
       if (s.q.trim()) { const q = clean(s.q.trim()); list = list.filter((d) => clean(d.name + ' ' + d.signs).includes(q)); }
-      const tabs = '<div class="seg">' + [['front', 'Old'], ['back', 'Orqa'], ['organs', 'A‘zolar']].map(([v, l]) => '<button type="button" data-act="view" data-v="' + v + '" aria-pressed="' + (s.view === v) + '">' + l + '</button>').join('') + '</div>';
+      const tabs = '<div class="seg">' + [['front', 'Tana'], ['organs', 'A‘zolar']].map(([v, l]) => '<button type="button" data-act="view" data-v="' + v + '" aria-pressed="' + (s.view === v) + '">' + l + '</button>').join('') + '</div>';
       return shell((s.sheet && s.code ? sheet(list) : '') + '<div class="col g12" style="max-width:720px">' +
         '<div class="alert info">' + icon('alert', 18) + '<div>Umumiy ma’lumot, tashxis emas. Matnni hali shifokor tekshirmagan. Shoshilinch holatda 103.</div></div>' +
         '<div class="input-group"><span class="prefix">' + icon('search', 18) + '</span><input class="input" type="search" id="kq" data-bind="q" placeholder="Kasallik yoki belgi" value="' + esc(s.q) + '"></div>' +

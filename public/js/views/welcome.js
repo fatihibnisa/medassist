@@ -5,6 +5,7 @@ import { go, session, app, esc, icon, t } from '../core.js';
 export const WELCOMED = 'ma-welcomed';
 
 export const BOT = '/img/doctor-bot.jpg';
+export const devLine = () => '<p class="dev-line">' + esc(t('Dasturchi')) + ': <b>Isayev Jahongir</b></p>';
 
 export function welcomeView() {
   const done = () => {
@@ -19,7 +20,7 @@ export function welcomeView() {
         '<div class="welcome-stage">' + '<img src="' + BOT + '" alt="' + esc(t('MedAssist yordamchisi')) + '">' + '</div>' +
         '<div class="wc-organs" aria-hidden="true">' + organ('brain', 'Miya') + organ('lungs', 'O‘pka') + organ('heart', 'Yurak', true) + organ('kidney', 'Buyrak') + organ('bone', 'Bo‘g‘im') + '</div>' +
         '<p class="welcome-text">' + esc(t('Og‘riyotgan joyni belgilang, belgilar bilan tanishing va shifokorga murojaat qiling.')) + '</p>' +
-        '<button type="button" class="welcome-go" data-act="start">' + esc(t('Davom etish')) + icon('next', 20, 2.4) + '</button></main>';
+        '<button type="button" class="welcome-go" data-act="start">' + esc(t('Davom etish')) + icon('next', 20, 2.4) + '</button>' + devLine() + '</main>';
     },
     on: { start: done }
   };

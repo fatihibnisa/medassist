@@ -486,3 +486,11 @@ test('a patient under 18 needs guardian consent to register', async () => {
   const ok = await call('POST', '/auth/register', { body: { ...body, patient: { ...body.patient, guardianConsent: true } } });
   assert.equal(ok.status, 201);
 });
+
+test('follow-up answers are kept, foreign ones dropped, and an urgent "yes" makes the case urgent', async () => {
+  const c = await call('POST', '/consultations', { token: S.patientToken, body: { segments: [{ code: 'abdR', pain: 3, kind: 'dull', dur: 0, a: { abd_hard: true, nausea: false, chest_breath: true, fever: 'ha' } }] } });
+  assert.equal(c.status, 201, JSON.stringify(c.data));
+  const got = await call('GET', '/consultations/' + c.data.id, { token: S.patientToken });
+  assert.deepEqual(got.data.segments[0].a, { abd_hard: true, nausea: false });
+  assert.equal(got.data.severity, 'RED');
+});

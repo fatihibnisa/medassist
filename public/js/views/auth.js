@@ -1,12 +1,12 @@
 import { privacy, privacyHtml } from '../privacy.js';
 import { esc, icon, logo, session, app, api, go, catalog, errMsg, spinner, theme, markSignedIn, t, pwField, langSwitch } from '../core.js';
-import { bodyMap, ornament, ikat, startNotifications, authArt } from '../ui.js';
+import { ornament, ikat, startNotifications, authArt } from '../ui.js';
 import { startReminders } from '../reminders.js';
 
 const mesh = '<div class="mesh" aria-hidden="true"><i></i><i></i><i></i><i></i></div>';
 const err = (m) => (m ? '<div class="alert err" role="alert" id="form-err">' + icon('alert') + '<div>' + esc(m) + '</div></div>' : '');
 const side = () => '<aside class="auth-side">' + ornament('auth-orn') + '<div class="row between">' + logo() + '</div>' +
-  '<div class="col g20" style="max-width:440px"><div class="map-stage" style="justify-content:flex-start;background:none;padding:0">' + bodyMap({ view: 'front', sel: { head: { pain: 3 }, throat: { pain: 5 }, kneeL: { pain: 7 } }, width: 120, scan: true }) + '</div>' +
+  '<div class="col g20" style="max-width:440px"><img class="side-art" src="/img/doctor-bot.jpg" alt="">' +
   '<p class="side-tagline">' + esc(t('Og‘riq joyini ko‘rsating — qolganini shifokor hal qiladi.')) + '</p>' + ikat() + '<p class="muted lg">' + esc(t('Litsenziyali shifokorlar, QR kodli elektron retsept va shoshilinch belgilarni darhol aniqlash.')) + '</p></div>' +
   '<p class="xs faint">' + esc(t('Shoshilinch holatda darhol 103 ga qo‘ng‘iroq qiling.')) + '</p></aside>';
 const frame = (inner) => mesh + '<div class="auth-wrap">' + side() + '<main class="auth-main"><div class="glass auth-card col g20 page enter">' +

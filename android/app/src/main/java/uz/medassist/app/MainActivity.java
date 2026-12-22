@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private static final String SERVER = "https://medassist.medassist.workers.dev";
     private static final int FILE_REQUEST = 1;
     // Same policy the server sends with the page (src/http.js).
-    private static final String CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+    private static final String CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
     private static final Map<String, String> TYPES = new HashMap<>();
     static {
         TYPES.put("html", "text/html");
@@ -106,6 +106,15 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPermissionRequest(PermissionRequest request) {
+                // Voice notes: ask for the microphone the first time, then grant it to our own pages only.
+                if (java.util.Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 4);
+                        request.deny();
+                    } else if (isServer(request.getOrigin())) request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                    else request.deny();
+                    return;
+                }
                 boolean camera = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
                 if (isServer(request.getOrigin()) && camera) {
                     request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
