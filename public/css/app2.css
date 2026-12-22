@@ -1018,7 +1018,7 @@ html { background: var(--canvas); }
 
 /* the medical card has the shape of a real ID card (85.6 × 54 mm) */
 .mid { container-type: inline-size; width: 100%; max-width: 400px; margin: 0 auto; aspect-ratio: 1.586; justify-content: space-between; gap: 1.6cqw; padding: 3cqw 3.4cqw; border-radius: 4.5cqw; overflow: hidden; }
-.mid header { gap: 2cqw; } .mid-logo { width: 7.6cqw; height: 7.6cqw; border-radius: 2.2cqw; } .mid-logo svg { width: 60%; height: 60%; }
+.mid header { gap: 2cqw; } .mid-logo { width: 7.6cqw; height: 7.6cqw; border-radius: 2.2cqw; } .mid-logo .logo-mark { width: 84% !important; height: 84% !important; }
 .mid-brand b { font-size: 4cqw; } .mid small { font-size: 2.3cqw; } .mid-title b { font-size: 3.4cqw; } .mid-title { gap: .6cqw; } .mid-title i { font-size: 2.2cqw; padding: .3cqw 1.8cqw; }
 .mid-grid { gap: 2.4cqw; min-height: 0; }
 .mid-photo { padding: 1cqw; border-radius: 3.4cqw; } .mid-photo .avatar { width: 20cqw !important; height: 24cqw !important; font-size: 7cqw !important; border-radius: 2.6cqw !important; }

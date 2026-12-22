@@ -1268,6 +1268,7 @@ const T = [
   ["Shifokor guvohnomasi", "Удостоверение врача", "Doctor’s ID"],
   ["Ixtisosligi", "Специальность", "Specialty"],
   ["Tibbiy ID karta", "Медицинская ID-карта", "Medical ID card"],
+  ["Tibbiyot sizga yaqin", "Медицина рядом с вами", "Healthcare close to you"],
   ["TELEMEDITSINA ILOVASI", "ПРИЛОЖЕНИЕ ТЕЛЕМЕДИЦИНЫ", "TELEMEDICINE APP"],
   ["TIBBIY ID KARTA", "МЕДИЦИНСКАЯ ID-КАРТА", "MEDICAL ID CARD"],
   ["FAOL", "АКТИВНА", "ACTIVE"],

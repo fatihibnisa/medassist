@@ -1,4 +1,4 @@
-import { paginate, pager } from '../core.js';
+import { paginate, pager, logoMark } from '../core.js';
 import { devLine } from './welcome.js';
 import { esc, icon, session, app, api, go, toast, errMsg, spinner, fmtDate, fmtDay, fmtTime, fmtDayLong, fmtMonthShort, fmtMin, ago, fmtSize, fmtPhone, fmtMoney, dayKey, sevPill, statusPill, apptPill, presencePill, stars, emergency, skeletons, empty, poller, downloadFile, openFile, t, theme, inApp, avatar, resizeImage, pwField, confirmSheet, mapsUrl, gmapsUrl, langSwitch } from '../core.js';
 import { LANGS, lang } from '../i18n.js';
@@ -52,7 +52,7 @@ function midCard(u) {
   const cell = (label, value, cls = '') => '<div class="mid-cell ' + cls + '"><small>' + esc(t(label)) + '</small><b>' + esc(value || '—') + '</b></div>';
   const qr = idQrSvg && idQrOwner === u.id ? '<button type="button" class="mid-qr" data-act="idQr" aria-label="' + esc(t('QR kodni kattalashtirish')) + '">' + idQrSvg + '</button>' : '';
   return '<section class="mid" aria-label="' + esc(t('Tibbiy ID karta')) + '">' +
-    '<header><span class="mid-logo">' + icon('plus', 20, 3) + '</span><span class="mid-brand"><b>MedAssist</b><small>' + esc(t('TELEMEDITSINA ILOVASI')) + '</small></span>' +
+    '<header><span class="mid-logo">' + logoMark(28) + '</span><span class="mid-brand"><b>MedAssist</b><small>' + esc(t('TELEMEDITSINA ILOVASI')) + '</small></span>' +
     '<span class="mid-title"><b>' + esc(t('TIBBIY ID KARTA')) + '</b><i>' + esc(t('FAOL')) + '</i></span></header>' +
     '<div class="mid-grid"><div class="mid-photo">' + avatar(u, { size: 84, private: true }) + '</div>' +
     '<div class="mid-fields">' + cell('F.I.Sh.', u.fullName, 'wide') + cell('Tug‘ilgan yili', p.birthYear) + cell('Jinsi', p.gender === 'F' ? t('Ayol') : p.gender === 'M' ? t('Erkak') : '') + cell('QON GURUHI', p.bloodType, 'blood wide') + '</div></div>' +

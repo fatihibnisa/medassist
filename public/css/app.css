@@ -185,7 +185,10 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 @media (max-width: 520px) { .topnav .bar { gap: 8px; padding: 6px 6px 6px 12px; } .topnav .theme-btn { display: none; } .topnav .logo { font-size: 17px; } .topnav .btn-sm { padding: 0 11px; } }
 html, body { max-width: 100%; overflow-x: hidden; }
 .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: -0.02em; color: var(--ink); }
-.logo-mark { width: 34px; height: 34px; border-radius: 11px; background: var(--grad); display: flex; align-items: center; justify-content: center; box-shadow: var(--glow); flex: none; }
+.logo-mark { width: 34px; height: 34px; flex: none; display: flex; }
+.logo-mark svg { width: 100%; height: 100%; }
+.logo-text { display: flex; flex-direction: column; line-height: 1.1; }
+.logo-text small { font-size: 10px; font-weight: 600; letter-spacing: 0; color: var(--muted, #64748b); margin-top: 2px; }
 .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 48px; align-items: center; padding-top: 40px; padding-bottom: 72px; }
 @media (max-width: 960px) { .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 24px; } }
 .hero h1 { margin: 18px 0 18px; }

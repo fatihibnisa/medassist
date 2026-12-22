@@ -1,4 +1,4 @@
-import { esc, icon, session, app, api, go, toast, errMsg, spinner, fmtDate, fmtDay, fmtTime, fmtDayLong, ago, fmtPhone, fmtSize, fmtMoney, dayKey, sevPill, statusPill, apptPill, presencePill, stars, emergency, skeletons, empty, poller, downloadFile, downloadCsv, openFile, catalog, t, theme, avatar, lang, LANGS, confirmSheet, promptSheet, PRESENCE_LABEL, APPT_STATUS, SEV_LABEL } from '../core.js';
+import { esc, icon, session, app, api, go, toast, errMsg, spinner, fmtDate, fmtDay, fmtTime, fmtDayLong, ago, fmtPhone, fmtSize, fmtMoney, dayKey, sevPill, statusPill, apptPill, presencePill, stars, emergency, skeletons, empty, poller, downloadFile, downloadCsv, openFile, catalog, t, theme, avatar, lang, LANGS, confirmSheet, promptSheet, PRESENCE_LABEL, APPT_STATUS, SEV_LABEL, logoMark } from '../core.js';
 import { devLine } from './welcome.js';
 import { answered } from '../../shared/questions.js';
 import { muscleAt } from '../../shared/muscles.js';
@@ -551,7 +551,7 @@ export function doctorProfile(params = {}) {
           row('#/doctor/profile/security', 'settings', 'Sozlamalar', ((LANGS.find((x) => x[0] === lang()) || LANGS[0])[2])) + row('#/support', 'help', 'Yordam') + '</div>';
         const validUntil = fmtDay(u0.createdAt + 3 * 365 * 86400000);
         const cell = (label, value, cls = '') => '<div class="mid-cell ' + cls + '"><small>' + esc(t(label)) + '</small><b>' + esc(value || '—') + '</b></div>';
-        const card = '<section class="mid doc" aria-label="' + esc(t('Shifokor guvohnomasi')) + '"><header><span class="mid-logo">' + icon('plus', 20, 3) + '</span><span class="mid-brand"><b>MedAssist</b><small>' + esc(t('TELEMEDITSINA ILOVASI')) + '</small></span>' +
+        const card = '<section class="mid doc" aria-label="' + esc(t('Shifokor guvohnomasi')) + '"><header><span class="mid-logo">' + logoMark(28) + '</span><span class="mid-brand"><b>MedAssist</b><small>' + esc(t('TELEMEDITSINA ILOVASI')) + '</small></span>' +
           '<span class="mid-title"><b>' + esc(t('Shifokor guvohnomasi').toUpperCase()) + '</b><i>' + esc(t(ST[d.status][0])) + '</i></span></header>' +
           '<div class="mid-grid"><div class="mid-photo">' + avatar(u, { size: 84 }) + '</div><div class="mid-fields">' + cell('F.I.Sh.', u.fullName, 'wide') + cell('Ixtisosligi', t(d.specialty)) + cell('Tajriba', d.experienceYears ? t('{n} yil', { n: d.experienceYears }) : '') + cell('Litsenziya', d.licenseNumber, 'blood wide') + '</div></div>' +
           '<div class="mid-foot"><div class="mid-info"><span>' + icon('shield', 14, 2.4) + esc(t('Amal qiladi')) + ': <b>' + esc(validUntil) + '</b></span><strong>ID: MA-SH-' + String(u.id).padStart(6, '0') + '</strong></div>' + (f.qr ? '<div class="mid-qr">' + f.qr + '</div>' : '') + '</div>' +
