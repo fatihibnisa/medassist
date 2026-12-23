@@ -5,6 +5,7 @@ import { DISEASE_ROWS } from './diseases-data.js';
 import { questionsFor, answered } from '../shared/questions.js';
 import { SYMPTOM_QUESTIONS } from '../shared/symptoms.js';
 import { KNOWLEDGE } from './knowledge.js';
+import { fitsPlace, placeOf } from '../shared/disease-places.js';
 
 // Adult doses as printed on over-the-counter leaflets. `avoid` matches the person's chronic illnesses,
 // `allergy` their allergies. No antibiotics and no prescription medicines here.
@@ -52,12 +53,6 @@ const LIST = DISEASE_ROWS.trim().split('\n').map((line) => {
   return { page, name, areas: [...areas.split(' '), ...more.split(' ')], spec, signs, care, common: Number(common), course, kinds: kinds.split(','),
     has: new Map(weights.split(' ').filter(Boolean).map((w) => [w.slice(0, -1), Number(w.slice(-1))])) };
 });
-const AREAS = [
-  [/^(head|occ|brain)$/, 'brain head'], [/^eyes$/, 'eye'], [/^ear/, 'ear'], [/^(mouth|t[1-4][1-8])$/, 'mouth'], [/^(throat|thyroid)$/, 'throat thyroid nose'], [/^neckB$/, 'spine'],
-  [/^chest/, 'heart lung'], [/^lung/, 'lung'], [/^heart$/, 'heart'], [/^scap/, 'spine lung'], [/^(epi|stomach|pancreas)$/, 'stomach liver pancreas'], [/^(liver|gallbladder)$/, 'liver gallbladder'],
-  [/^abdR$/, 'liver gallbladder intestine kidney'], [/^abdL$/, 'stomach intestine kidney blood'], [/^pelvis$/, 'intestine bladder repro'], [/^(smallInt|colon|appendix)$/, 'intestine'], [/^bladder$/, 'bladder'],
-  [/^spleen$/, 'blood'], [/^kidney/, 'kidney'], [/^(midback|low|sacrum)/, 'spine kidney'], [/^(sh|uarm|farm|hand)/, 'arm joint'], [/^(knee|popl)/, 'joint leg'], [/^(thigh|ham|shin|calf|foot|heel)/, 'leg vessel']
-];
 // How each illness is usually treated. Operations are a surgeon's decision; this only says what tends to happen.
 const words = (t) => new Set(t.split(' '));
 const URGENT = words('stroke transientischemicattack meningitis heartattack anaphylaxis sepsis pulmonaryembolism appendicitis rabies tetanus retinaldisorders guillainbarresyndrome');
@@ -86,9 +81,8 @@ function known(person) {
 
 /** Illnesses of this place with how likely each is given the answers so far: most likely first. */
 export function rank(seg, person) {
-  const areas = (AREAS.find(([re]) => re.test(seg.code)) || [0, ''])[1].split(' ');
   const gender = person && person.gender, a = { ...known(person), ...seg.a };
-  const fits = LIST.filter((d) => d.areas.some((x) => areas.includes(x)) && !(gender === 'M' && d.spec === 'Gn') && !(gender === 'F' && d.spec === 'U' && d.areas.includes('repro')));
+  const fits = LIST.filter((d) => fitsPlace(d.page, seg.code, seg.kind) && !(gender === 'M' && d.spec === 'Gn') && !(gender === 'F' && d.spec === 'U' && d.areas.includes('repro')));
   const scored = fits.map((d) => {
     let s = (d.common - 1) * 0.7;
     for (const [id, value] of Object.entries(a)) {
@@ -129,7 +123,7 @@ export function nextQuestion(seg, person, asked) {
   return best;
 }
 
-const describe = ({ d, p }) => ({ page: d.page, name: d.name, signs: d.signs, care: d.care.charAt(0).toUpperCase() + d.care.slice(1), spec: SPEC[d.spec], match: p >= 0.45 ? 'yuqori' : p >= 0.2 ? 'o‘rtacha' : 'past', treat: treatmentOf(d.page) });
+const describe = ({ d, p }) => ({ place: placeOf(d.page).names.join(', '), page: d.page, name: d.name, signs: d.signs, care: d.care.charAt(0).toUpperCase() + d.care.slice(1), spec: SPEC[d.spec], match: p >= 0.45 ? 'yuqori' : p >= 0.2 ? 'o‘rtacha' : 'past', treat: treatmentOf(d.page) });
 
 const COLD = 'Ko‘p iliq suyuqlik iching, dam oling, xonani shamollatib turing. Antibiotik shamollash va grippga ta’sir qilmaydi.';
 const STOMACH = 'Oz-ozdan ovqatlaning, achchiq va yog‘li ovqatdan, chekishdan saqlaning. Yotishdan 3 soat oldin ovqatlanmang.';

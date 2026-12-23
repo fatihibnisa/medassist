@@ -211,7 +211,8 @@ export function triage(input) {
   const p = input.patient || {};
   const maxPain = segs.reduce((m, s) => Math.max(m, Number(s.pain) || 0), 0);
   const red = [], yellow = [];
-  const chest = has('chestL') || has('chestR') || has('epi') || has('scapL');
+  // the chest as tapped on the skin, and the organs inside it
+  const chest = ['chestL', 'chestR', 'epi', 'scapL', 'heart', 'lungL', 'lungR'].some(has);
   if (maxPain >= 8) red.push('Og‘riq darajasi 8/10 yoki yuqori');
   if (chest && (sym.has('breath') || sym.has('sweat') || has('uarmL') || has('shL') || has('farmL'))) red.push('Ko‘krak og‘rig‘i nafas qisishi, sovuq ter yoki chap qo‘lga tarqalish bilan');
   if (flags.has('thunder')) red.push(DANGER_FLAGS.thunder);

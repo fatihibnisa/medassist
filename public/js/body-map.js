@@ -325,7 +325,7 @@ const causeRow = (d) => '<details class="r-cause"><summary><span>' + esc(d.name)
 function resultCard(code, cur, person, saved) {
   const r = adviceFor({ code, ...cur }, person, specialtyFor(code)), d = r.top;
   const spec = r.spec ? '<a class="r-go" href="#/app/doctors?specialty=' + encodeURIComponent(r.spec) + '">' + esc(r.spec) + ' topish ›</a>' : '';
-  return (d ? '<div class="r-top"><small>Eng ehtimolli sabab · moslik ' + d.match + '</small><b>' + esc(d.name) + '</b><span>' + esc(d.signs) + '</span><p><em class="' + d.treat.kind + '">' + d.treat.label + '</em>' + esc(d.treat.text) + ' ' + esc(d.care) + '</p></div>' : '') +
+  return (d ? '<div class="r-top"><small>Eng ehtimolli sabab · moslik ' + d.match + '</small><b>' + esc(d.name) + '</b><span>' + esc(d.signs) + '</span><span><b>Kasallik joyi:</b> ' + esc(d.place) + '</span><p><em class="' + d.treat.kind + '">' + d.treat.label + '</em>' + esc(d.treat.text) + ' ' + esc(d.care) + '</p></div>' : '') +
     '<div class="r-card ' + r.level + '" role="status"><b>' + esc(r.title) + '</b>' + r.why.map((w) => '<span>' + esc(w) + '</span>').join('') +
       (r.level === 'urgent' ? '<a class="r-call" href="tel:103">103 ga qo‘ng‘iroq</a>' : r.level === 'doctor' ? spec : '') + '</div>' +
     (r.home ? '<p class="r-home">' + esc(r.home) + '</p>' : '') +

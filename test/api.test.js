@@ -494,3 +494,14 @@ test('follow-up answers are kept, foreign ones dropped, and an urgent "yes" make
   assert.deepEqual(got.data.segments[0].a, { abd_hard: true, nausea: false });
   assert.equal(got.data.severity, 'RED');
 });
+
+test('a user can delete their own account: password required, records and login gone', async () => {
+  // tokens from the earlier tests: by now the login limit for this address is used up
+  for (const [token, password, role] of [[S.patientToken, 'YangiParol99', 'PATIENT'], [S.docToken, 'Demo12345', 'DOCTOR']]) {
+    assert.equal((await call('GET', '/me', { token })).status, 200, role);
+    assert.equal((await call('POST', '/me/delete', { token, body: { password: 'wrong' } })).status, 400);
+    const r = await call('POST', '/me/delete', { token, body: { password } });
+    assert.equal(r.status, 200, role + ' ' + JSON.stringify(r.data));
+    assert.equal((await call('GET', '/me', { token })).status, 401);
+  }
+});

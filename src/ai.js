@@ -3,6 +3,7 @@ import { one, all, run, insert, now, json, tx, medicineRow } from './db.js';
 import { SEGMENT_NAMES, PAIN_KINDS, DURATIONS, SYMPTOMS, ruleDraft, safetyCheck, icdTitle, ICD_PATTERN } from '../public/shared/clinical.js';
 import { answered } from '../public/shared/questions.js';
 import { audit } from './auth.js';
+import { guessDraft } from './guess.js';
 
 export const PROMPT_VERSION = 'v1.2';
 export const aiAvailable = () => config.ai.enabled && !!config.ai.apiKey;
@@ -77,7 +78,13 @@ export async function generateSuggestion(consultationId, ctx) {
       source = 'AI'; model = config.ai.model;
     } catch (e) { error = e.message; console.warn('[ai] fallback to rules:', e.message); }
   }
-  if (!draft) draft = ruleDraft(segs, symptoms);
+  // The illness list narrowed by the person's answers; the old area templates when nothing was answered.
+  if (!draft) draft = guessDraft(segs, symptoms, p) || ruleDraft(segs, symptoms);
+  else {
+    const g = guessDraft(segs, symptoms, p) || {};
+    draft.suggested = g.suggested || [];
+    draft.place = g.place;
+  }
 
   // Safety filter — authoritative, in code.
   const byCode = new Map(meds.map((m) => [m.code, m]));

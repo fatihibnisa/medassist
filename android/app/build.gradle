@@ -2,13 +2,26 @@ plugins { id 'com.android.application' }
 
 android {
     namespace 'uz.medassist.app'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'uz.medassist.app'
         minSdk 26
-        targetSdk 34
-        versionCode 7
-        versionName '1.6'
+        targetSdk 36
+        versionCode 8
+        versionName '1.7'
+    }
+    // The Play upload key stays outside the repository: its path and passwords come from the environment.
+    def keystore = System.getenv('MEDASSIST_KEYSTORE')
+    if (keystore) {
+        signingConfigs {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv('MEDASSIST_STORE_PASSWORD')
+                keyAlias 'medassist'
+                keyPassword System.getenv('MEDASSIST_STORE_PASSWORD')
+            }
+        }
+        buildTypes { release { signingConfig signingConfigs.release } }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

@@ -270,6 +270,23 @@ export function confirmSheet({ title, text = '', ok = t('Tasdiqlash'), cancel = 
     '<div class="row end"><button class="btn btn-ghost" data-r="0">' + esc(cancel) + '</button><button class="btn ' + (danger ? 'btn-danger' : 'btn-primary') + '" data-r="1">' + esc(ok) + '</button></div>',
   (host, close) => { host.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => close(b.dataset.r === '1'))); host.querySelector('[data-r="1"]').focus(); }).then((v) => !!v);
 }
+/** Asks for the password and removes the account; resolves true once the server has done it. */
+function deleteSheet() {
+  return dialog('<h2 style="font-size:22px">' + esc(t('Akkauntni o‘chirasizmi?')) + '</h2>' +
+    '<p class="muted sm">' + esc(t('Akkaunt va shaxsiy ma’lumotlaringiz butunlay o‘chiriladi. Buni ortga qaytarib bo‘lmaydi.')) + '</p>' +
+    '<label class="field"><span>' + esc(t('Parol')) + '</span><input class="input" type="password" autocomplete="current-password"></label><div class="alert" hidden></div>' +
+    '<div class="row end"><button class="btn btn-ghost" data-r="0">' + esc(t('Bekor qilish')) + '</button><button class="btn btn-danger" data-r="1">' + esc(t('Butunlay o‘chirish')) + '</button></div>',
+  (host, close) => {
+    const input = host.querySelector('input'), er = host.querySelector('.alert'), ok = host.querySelector('[data-r="1"]');
+    input.focus();
+    host.querySelector('[data-r="0"]').addEventListener('click', () => close(false));
+    ok.addEventListener('click', async () => {
+      ok.disabled = true;
+      try { await api('/me/delete', { method: 'POST', body: { password: input.value } }); close(true); }
+      catch (e) { ok.disabled = false; er.hidden = false; er.textContent = t(errMsg(e)); }
+    });
+  });
+}
 export function promptSheet({ title, text = '', label = '', placeholder = '', ok = t('Saqlash'), min = 0, danger = false, value = '' }) {
   return dialog('<h2 style="font-size:22px">' + esc(title) + '</h2>' + (text ? '<p class="muted sm">' + esc(text) + '</p>' : '') +
     '<label class="field"><span>' + esc(label) + '</span><textarea class="input" style="min-height:80px" placeholder="' + esc(placeholder) + '">' + esc(value) + '</textarea></label><div class="alert err sm" hidden></div>' +
@@ -385,6 +402,7 @@ export const globalActions = {
   back: (el) => { if (app.depth > 1 && el.dataset.hist !== 'no') history.back(); else go(el.dataset.to || app.homeFor(session.user)); },
   lang: (el) => { setLang(el.dataset.v); document.title = (app.view && app.view.title ? t(app.view.title) + ' — ' : '') + 'MedAssist'; app.render(); },
   pwToggle: (el) => { const id = el.dataset.for; if (revealed.has(id)) revealed.delete(id); else revealed.add(id); const inp = document.getElementById(id); if (inp) { inp.type = revealed.has(id) ? 'text' : 'password'; inp.focus(); } el.innerHTML = icon(revealed.has(id) ? 'eyeOff' : 'eye', 19); el.setAttribute('aria-label', t(revealed.has(id) ? 'Parolni yashirish' : 'Parolni ko‘rsatish')); el.setAttribute('aria-pressed', String(revealed.has(id))); },
+  async deleteAccount() { if (!(await deleteSheet())) return; toast(t('Akkaunt o‘chirildi')); await globalActions.logout(); },
   async logout() { try { await api('/auth/logout', { method: 'POST' }); } catch { /* ignore */ } session.token = null; session.user = null; hint.set(false); saved.clear(); revealed.clear(); go('#/'); }
 };
 export function startApp(root) {

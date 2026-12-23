@@ -13,6 +13,7 @@
         android:label="MedAssist"
         android:icon="@drawable/icon"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity
             android:name=".MainActivity"

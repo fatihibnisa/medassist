@@ -915,7 +915,8 @@ export function securityCard(f) {
     setCard('bell', 'Bildirishnoma va harakatlar', '', '<button type="button" class="set-row" data-act="sysNotif" role="switch" aria-checked="' + on + '">' + icon('bell', 20) + '<span>' + esc(t('Telefon bildirishnomalari')) + '</span><i class="set-switch"></i></button>' +
       toggleRow('vibrate', icon('phone', 20), 'Tugma bosilganda tebranish') + toggleRow('motion', icon('pulse', 20), 'Animatsiyalar') + toggleRow('enterSend', icon('send', 20), 'Chatda Enter bilan yuborish')) +
     setCard('lock', 'Xavfsizlik', '', '<button type="button" class="set-row" data-act="pwOpen" aria-expanded="' + !!f.pwOpen + '">' + icon('lock', 20) + '<span>' + esc(t('Parolni almashtirish')) + '</span>' + icon('next', 16) + '</button>' + pw) +
-    '<button class="btn btn-danger btn-block" data-act="logout">' + icon('out', 18) + esc(t('Akkauntdan chiqish')) + '</button>';
+    '<button class="btn btn-danger btn-block" data-act="logout">' + icon('out', 18) + esc(t('Akkauntdan chiqish')) + '</button>' +
+    (session.user && session.user.role === 'ADMIN' ? '' : '<button type="button" class="btn btn-ghost btn-block" data-act="deleteAccount">' + esc(t('Akkauntni o‘chirish')) + '</button>');
 }
 /** Actions for a profile view's own `f` state: spread as `...accountActions(f)` into its `on` block. */
 export const accountActions = (f) => ({ ...prefActions, pwOpen() { f.pwOpen = !f.pwOpen; app.render(); } });

@@ -31,6 +31,10 @@ export function regionAt(h, x, arm) {
   return (h < 0.69 ? 'thigh' : h < 0.76 ? 'knee' : h < 0.95 ? 'shin' : 'foot') + s;
 }
 
+// One download per file, shared by the early fetch and the view that needs it; a failed one may be tried again.
+const files = new Map();
+const grab = (url, as) => files.get(url) || files.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(url + ' ' + r.status); return r[as](); }).catch((e) => { files.delete(url); throw e; })).get(url);
+
 async function build() {
   const THREE = await import('/vendor/three/three.module.min.js');
   const [list, bin] = await Promise.all([fetch('/models/body.json').then((r) => r.json()), fetch('/models/body.bin').then((r) => r.arrayBuffer())]);
@@ -211,7 +215,7 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
   };
 
   // Both rows of teeth sit around the tongue; a tap on them opens the jaws to mark a single tooth.
-  const addTeeth = () => Promise.all([fetch('/models/teeth.json').then((r) => r.json()), fetch('/models/teeth.bin').then((r) => r.arrayBuffer())]).then(([list, bin]) => {
+  const addTeeth = () => Promise.all([grab('/models/teeth.json', 'json'), grab('/models/teeth.bin', 'arrayBuffer')]).then(([list, bin]) => {
     const k = H * 0.0213, enamel = new THREE.MeshPhysicalMaterial({ color: '#efe9dc', roughness: 0.24, clearcoat: 0.8 }), gum = new THREE.MeshPhysicalMaterial({ color: '#c4656a', roughness: 0.36, clearcoat: 0.6, side: THREE.DoubleSide });
     for (const m of [enamel, gum]) m.userData.mark = { value: new THREE.Vector4() };
     for (const p of list.parts) {
@@ -235,7 +239,7 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
   pivot.add(organs);
   let organsLoading = null;
   const loadOrgans = () => (organsLoading = organsLoading || Promise.all([
-    fetch('/models/organs.json').then((r) => r.json()), fetch('/models/organs.bin').then((r) => r.arrayBuffer())]).then(([list, bin]) => {
+    grab('/models/organs.json', 'json'), grab('/models/organs.bin', 'arrayBuffer')]).then(([list, bin]) => {
     const palette = list.palette.map((q) => { const [hex, plain] = q.split('|'), k = new THREE.Color(hex); return [k.r, k.g, k.b].map((v) => Math.round(Math.sqrt(v) * 255)).concat(plain === '1' ? 0 : 255); });
     for (const p of list.parts) {
       const n = p.vertices, g = new THREE.BufferGeometry(), raw = new Uint8Array(bin, p.ex, n * 4), shade = new Uint8Array(n * 2), hue = new Uint8Array(n * 4);
@@ -260,8 +264,13 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
       mesh.userData.home = home;
       organs.add(mesh);
     }
-    return addTeeth().catch((e) => console.warn('3D teeth unavailable', e));
+    // the organs are shown at once; the teeth join when their own file has arrived
+    addTeeth().then(() => { paintAll(); draw(); }).catch((e) => console.warn('3D teeth unavailable', e));
   }).catch((e) => { organsLoading = null; console.warn('3D organs unavailable', e); }));
+  // Fetch the organ files quietly once the body is up, so that opening them does not have to wait.
+  if (!(navigator.connection && navigator.connection.saveData)) {
+    setTimeout(() => ['organs', 'teeth'].forEach((n) => { grab('/models/' + n + '.json', 'json').catch(() => {}); grab('/models/' + n + '.bin', 'arrayBuffer').catch(() => {}); }), 1500);
+  }
   const showOrgans = (on) => {
     organs.visible = on;
     figure.visible = !on;

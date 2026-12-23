@@ -6,7 +6,7 @@ import { findDrugs } from '../drug-search.js';
 import { shell, sectionHead } from '../ui.js';
 import { rxCard, securityCard, changePassword, photoBlock, photoActions, accountActions, setCard, saveButton } from './patient.js';
 import { barChart, donut, kpi } from '../charts.js';
-import { SEGMENT_NAMES, PAIN_KINDS, DURATIONS, SYMPTOMS, DANGER_FLAGS, WEEKDAYS, painColor, safetyCheck, interactions, segmentSide, icdTitle, ICD_PATTERN } from '/shared/clinical.js';
+import { ORGAN_CODES, SEGMENT_NAMES, PAIN_KINDS, DURATIONS, SYMPTOMS, DANGER_FLAGS, WEEKDAYS, painColor, safetyCheck, interactions, segmentSide, icdTitle, ICD_PATTERN } from '/shared/clinical.js';
 
 const sideLabel = (code) => t({ front: 'old', back: 'orqa', both: '' }[segmentSide(code)]);
 const segSummary = (segs, n = 2) => (segs || []).slice(0, n).map((x) => t(SEGMENT_NAMES[x.code]) + ' ' + x.pain + '/10').join(', ') + ((segs || []).length > n ? ' +' + (segs.length - n) : '');
@@ -204,10 +204,11 @@ export function doctorWorkspace(params) {
       body = '<div class="dx-main col g6"><span class="xs b">' + esc(t('TASHXIS')) + '</span><b class="dx-pct">' + Math.round(dxItems[0].confidence * 100) + '%</b></div>' +
         '<div class="well col g6"><div class="row between nw"><b>' + esc(d.diagnosis.title || icdTitle(d.diagnosis.icd10)) + '</b><span class="pill">' + esc(d.diagnosis.icd10) + '</span></div>' + conf(d.diagnosis.confidence) + '</div>' +
         (d.differential && d.differential.length ? '<div class="col g6"><span class="xs faint b">' + esc(t('EHTIMOLIY TASHXISLAR')) + '</span>' + d.differential.map((x) => '<div class="well col g6" style="padding:10px 12px"><div class="row between nw sm"><span>' + esc(x.title || icdTitle(x.icd10)) + '</span><span class="faint">' + esc(x.icd10) + '</span></div>' + conf(x.confidence) + '</div>').join('') + '</div>' : '') +
+        (d.place && d.place.codes.length ? '<div class="col g6"><span class="xs faint b">' + esc(t('KASALLIK JOYI')) + '</span><span class="sm">' + esc(d.place.names.join(', ')) + '</span><button type="button" class="btn btn-sm" data-act="showPlace">' + icon('pin', 16) + esc(t(s.placeFor === c.id ? 'Bemor belgilagan joyni ko‘rsatish' : 'Xaritada ko‘rsatish')) + '</button></div>' : '') +
         (d.reasoning ? '<p class="sm"><span class="faint">' + esc(t('Asos:')) + '</span> ' + esc(d.reasoning) + '</p>' : '') +
         (d.questionsForDoctor && d.questionsForDoctor.length ? '<div class="sm"><span class="faint">' + esc(t('Bemordan so‘rash mumkin:')) + '</span><ul style="margin:4px 0 0;padding-left:18px">' + d.questionsForDoctor.map((q) => '<li>' + esc(q) + '</li>').join('') + '</ul></div>' : '');
     } else if (s.tab === 'meds') {
-      body = (ai.kept.length ? ai.kept.map((k) => { const m = medById(k.medicineId) || {}; return '<div class="med"><div class="row between nw"><b>' + esc(m.name) + ' ' + esc(m.strength) + '</b><span class="pill">' + esc(t(m.form)) + '</span></div><span class="sm">' + (k.doseMg ? k.doseMg + ' mg' : esc(m.unitDose || '')) + ', ' + esc(t('kuniga {n} marta', { n: k.timesPerDay })) + ', ' + esc(t('{n} kun', { n: k.durationDays })) + (k.note ? ' · ' + esc(k.note) : '') + '</span><span class="xs muted"><b>' + esc(t('Nojo‘ya ta’siri:')) + '</b> ' + esc((m.se || []).join(', ')) + '</span><span class="xs muted"><b>' + esc(t('Qarshi ko‘rsatma:')) + '</b> ' + esc((m.ci || []).join(', ')) + '</span></div>'; }).join('') : '<div class="well sm muted">' + esc(t('Tavsiya qilingan dori yo‘q.')) + '</div>') +
+      body = ((d.suggested || []).length ? '<div class="well col g6"><span class="xs faint b">' + esc(t('SHU KASALLIKDA QO‘LLANADIGAN DORILAR')) + '</span><div class="row" style="flex-wrap:wrap;gap:6px">' + d.suggested.map((n) => '<span class="pill">' + esc(n) + '</span>').join('') + '</div><span class="xs faint">' + esc(t('Ro‘yxat shifokor tomonidan tekshirilmagan. Doza, homiladorlik va surunkali kasallikni o‘zingiz tekshiring.')) + '</span></div>' : '') + (ai.kept.length ? ai.kept.map((k) => { const m = medById(k.medicineId) || {}; return '<div class="med"><div class="row between nw"><b>' + esc(m.name) + ' ' + esc(m.strength) + '</b><span class="pill">' + esc(t(m.form)) + '</span></div><span class="sm">' + (k.doseMg ? k.doseMg + ' mg' : esc(m.unitDose || '')) + ', ' + esc(t('kuniga {n} marta', { n: k.timesPerDay })) + ', ' + esc(t('{n} kun', { n: k.durationDays })) + (k.note ? ' · ' + esc(k.note) : '') + '</span><span class="xs muted"><b>' + esc(t('Nojo‘ya ta’siri:')) + '</b> ' + esc((m.se || []).join(', ')) + '</span><span class="xs muted"><b>' + esc(t('Qarshi ko‘rsatma:')) + '</b> ' + esc((m.ci || []).join(', ')) + '</span></div>'; }).join('') : '<div class="well sm muted">' + esc(t('Tavsiya qilingan dori yo‘q.')) + '</div>') +
         (ai.removed.length ? '<div class="col g6"><span class="xs faint b">' + esc(t('TIZIM OLIB TASHLADI')) + '</span>' + ai.removed.map((r) => { const m = medById(r.medicineId) || { name: r.medicineCode }; return '<div class="med removed sm"><b>' + esc(m.name) + '</b>' + esc(r.reason) + '</div>'; }).join('') + '</div>' : '');
     } else {
       body = '<ul class="ticks sm">' + (d.advice || []).map((x) => '<li>' + icon('check', 16, 2.6) + '<span>' + esc(x) + '</span></li>').join('') + '</ul>' +
@@ -272,9 +273,11 @@ export function doctorWorkspace(params) {
         { title: s.id && c ? c.patient.fullName : title, subtitle: s.id ? '' : 'Dr. ' + esc(session.user.fullName) + ' · ' + esc(t(session.user.doctor.specialty)), back: s.id ? base : '#/doctor', active: base });
     },
     after() {
+      const place = s.c && s.placeFor === s.c.id && s.c.ai && s.c.ai.draft.place;
       const el = document.getElementById('docmap');
       if (!el || !s.c) return;
-      el.value = s.c.segments.map((x) => ({ code: x.code, pain: x.pain, kind: x.kind, dur: x.dur }));
+      el.value = place ? place.codes.map((code) => ({ code, pain: 7, kind: 'dull', dur: 1 }))
+        : s.c.segments.map((x) => ({ code: x.code, pain: x.pain, kind: x.kind, dur: x.dur }));
       el.addEventListener('area-click', (e) => { s.seg = s.seg === e.detail.code ? null : e.detail.code; app.render(); });
     },
     bind(k, v) {
@@ -305,6 +308,14 @@ export function doctorWorkspace(params) {
         if (s.rejectNote.trim().length < 3) { toast(t('Rad etish sababini yozing'), 'err'); return; }
         s.c = await api('/consultations/' + s.id + '/ai/reject', { method: 'POST', body: { note: s.rejectNote } });
         s.rejecting = false; s.form = emptyForm(); toast(t('Qoralama rad etildi')); app.render();
+      },
+      showPlace() {
+        const c = s.c, codes = c.ai.draft.place.codes;
+        s.placeFor = s.placeFor === c.id ? null : c.id;
+        const shown = s.placeFor ? codes : c.segments.map((x) => x.code);
+        s.view = shown.some((code) => ORGAN_CODES.has(code)) ? 'organs' : 'front';
+        app.render();
+        setTimeout(() => { const n = document.getElementById('docmap'); if (n) n.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 50);
       },
       aiEdit() { s.form = formFromAi(s.c.ai); s.formErr = ''; app.render(); setTimeout(() => { const n = document.getElementById('dxform'); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 0); },
       async referOpen() {

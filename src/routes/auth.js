@@ -7,6 +7,7 @@ import { HttpError, bad, conflict, rateLimit, str, intIn, normPhone, validPasswo
 import { hashPassword, verifyPassword, issueSession, rotateSession, endSession, createOtp, consumeOtp, sendSms, audit } from '../auth.js';
 import { userDto, doctorProfile, idCardText } from '../dto.js';
 import { detectFile } from './files.js';
+import { deleteAccount } from '../account.js';
 import { qrSvg } from '../documents.js';
 
 const BLOOD = ['O(I)+', 'O(I)−', 'A(II)+', 'A(II)−', 'B(III)+', 'B(III)−', 'AB(IV)+', 'AB(IV)−', ''];
@@ -157,6 +158,17 @@ export default function authRoutes(r) {
     run('UPDATE refresh_tokens SET revoked = 1, revoked_at = COALESCE(revoked_at, ?) WHERE user_id = ? AND revoked = 0', now(), ctx.user.id);
     audit(ctx, 'PASSWORD_CHANGE', 'user', ctx.user.id);
     return { ok: true, accessToken: issueSession(ctx, ctx.user) };
+  });
+
+  // The account is removed for good, so the password is asked again. Administrators are not removed this way.
+  r.post('/me/delete', { auth: ['PATIENT', 'DOCTOR'] }, async (ctx) => {
+    if (!rateLimit('delete:' + ctx.user.id, 5, 600000)) throw new HttpError(429, 'Juda ko‘p urinish. 10 daqiqadan keyin qayta urinib ko‘ring');
+    const u = one('SELECT password_hash, phone FROM users WHERE id = ?', ctx.user.id);
+    if (!(await verifyPassword(ctx.body.password, u.password_hash))) throw bad('Parol noto‘g‘ri');
+    deleteAccount({ id: ctx.user.id, role: ctx.user.role, phone: u.phone });
+    endSession(ctx);
+    audit(null, 'ACCOUNT_DELETED', 'user', ctx.user.id, ctx.user.role);
+    return { ok: true };
   });
 
   // Doctor uploads a license scan (jpg/png/pdf ≤ 10 MB) for admin verification.
