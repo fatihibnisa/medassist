@@ -1,4 +1,5 @@
 import { paginate, pager, logoMark } from '../core.js';
+import { photoGuide } from '/shared/photo-guide.js';
 import { devLine } from './welcome.js';
 import { esc, icon, session, app, api, go, toast, errMsg, spinner, fmtDate, fmtDay, fmtTime, fmtDayLong, fmtMonthShort, fmtMin, ago, fmtSize, fmtPhone, fmtMoney, dayKey, sevPill, statusPill, apptPill, presencePill, stars, emergency, skeletons, empty, poller, downloadFile, openFile, t, theme, inApp, avatar, resizeImage, pwField, confirmSheet, mapsUrl, gmapsUrl, langSwitch } from '../core.js';
 import { LANGS, lang } from '../i18n.js';
@@ -256,6 +257,8 @@ export function patientHistory() {
 }
 
 /* ---------------- new consultation wizard ---------------- */
+// Which photo is asked for, and how to take it, follows the marked places.
+const guideHtml = (segments) => photoGuide(segments).map((g) => '<div class="m-card col g6 photo-guide"><b class="row nw" style="gap:8px">' + icon('camera', 18) + esc(t(g.title)) + '</b><ol class="sm muted" style="margin:0;padding-left:20px">' + g.how.map((h) => '<li>' + esc(t(h)) + '</li>').join('') + '</ol></div>').join('');
 export function patientNew(params) {
   const q = params.query || new URLSearchParams();
   const w = { pickOpen: !!q.get('pick'), sel: {}, open: null, sym: {}, flags: {}, temp: '', text: '', files: [], fileErr: '', sending: false, progress: '', doctors: null, doctorId: q.get('doctor') ? Number(q.get('doctor')) : null, showAll: false, anyway: false, step: 0 };
@@ -298,7 +301,7 @@ export function patientNew(params) {
   // Updates only what depends on the answers, so the body map keeps its open sheet and the page does not jump.
   const refresh = () => {
     const put = (id, html) => { const n = document.getElementById(id); if (n) n.innerHTML = html; };
-    put('recWrap', recHint()); put('emgWrap', emgHtml()); put('sevWrap', sevHtml()); put('homeWrap', homeHtml());
+    put('recWrap', recHint()); put('photoWrap', guideHtml(draft().segments)); put('emgWrap', emgHtml()); put('sevWrap', sevHtml()); put('homeWrap', homeHtml());
     document.querySelectorAll('.new-page [data-step]').forEach((n) => { n.hidden = Number(n.dataset.step) !== w.step; });
     put('homeWrap', w.step ? '' : homeHtml()); put('stepNav', navHtml());
   };
@@ -320,7 +323,7 @@ export function patientNew(params) {
         part(1, section('Alomatlarni tanlang', 'Sizni nimalar bezovta qilmoqda?', chips(SYMPTOMS, w.sym, 'sym', '') + thermoHtml(w.temp))) +
         part(2, section('Xavfli belgilar bormi?', '', chips(DANGER_FLAGS, w.flags, 'flag', 'danger') + '<div id="emgWrap">' + emgHtml() + '</div>')) +
         part(3, section('Belgilarni yozing', '', '<textarea class="input" id="text" data-bind="text" maxlength="2000" aria-label="' + esc(t('O‘z so‘zingiz bilan')) + '" placeholder="' + esc(t('Masalan: yutganda og‘riq kuchayadi, kechasi yo‘tal bezovta qiladi')) + '">' + esc(w.text) + '</textarea><span class="xs faint" id="count">' + w.text.length + ' / 2000</span>') +
-        section('Rasm yoki tahlillarni biriktiring', '', files)) +
+        section('Rasm yoki tahlillarni biriktiring', '', '<div id="photoWrap" class="col g12">' + guideHtml(draft().segments) + '</div>' + files)) +
         part(4, section('Shifokor', '', who + picker) + '<div id="sevWrap">' + sevHtml() + '</div>') +
         '<div class="col g6" id="stepNav">' + navHtml() + '</div>';
       return shell('<div class="col g20 new-page" style="max-width:760px">' + body + '</div>', { title: t('Yangi murojaat'), subtitle: esc(t('Shifokor bilan bog‘lanish')), back: '#/app', active: '#/app/new' });
@@ -913,7 +916,7 @@ export function securityCard(f) {
       (inApp ? '' : '<button type="button" class="set-row" data-act="theme" role="switch" aria-checked="' + theme.isDark() + '">' + icon('moon', 20) + '<span>' + esc(t('Tungi rejim')) + '</span><i class="set-switch"></i></button>') +
       '<div class="set-sub">' + esc(t('Matn o‘lchami')) + '</div>' + sizeRow()) +
     setCard('bell', 'Bildirishnoma va harakatlar', '', '<button type="button" class="set-row" data-act="sysNotif" role="switch" aria-checked="' + on + '">' + icon('bell', 20) + '<span>' + esc(t('Telefon bildirishnomalari')) + '</span><i class="set-switch"></i></button>' +
-      toggleRow('vibrate', icon('phone', 20), 'Tugma bosilganda tebranish') + toggleRow('motion', icon('pulse', 20), 'Animatsiyalar') + toggleRow('enterSend', icon('send', 20), 'Chatda Enter bilan yuborish')) +
+      toggleRow('vibrate', icon('phone', 20), 'Tugma bosilganda tebranish') + toggleRow('motion', icon('pulse', 20), 'Animatsiyalar') + toggleRow('lite', icon('phone', 20), 'Yengil rejim (kuchsiz telefon)') + toggleRow('enterSend', icon('send', 20), 'Chatda Enter bilan yuborish')) +
     setCard('lock', 'Xavfsizlik', '', '<button type="button" class="set-row" data-act="pwOpen" aria-expanded="' + !!f.pwOpen + '">' + icon('lock', 20) + '<span>' + esc(t('Parolni almashtirish')) + '</span>' + icon('next', 16) + '</button>' + pw) +
     '<button class="btn btn-danger btn-block" data-act="logout">' + icon('out', 18) + esc(t('Akkauntdan chiqish')) + '</button>' +
     (session.user && session.user.role === 'ADMIN' ? '' : '<button type="button" class="btn btn-ghost btn-block" data-act="deleteAccount">' + esc(t('Akkauntni o‘chirish')) + '</button>');

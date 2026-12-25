@@ -1349,3 +1349,8 @@ place-map { display: flex; flex-direction: column; gap: 12px; }
 .support-kinds .btn { flex-direction: column; gap: 6px; height: auto; padding: 12px 4px; border-radius: 16px; font-size: 12px; white-space: normal; text-align: center; }
 .set-faq { margin-top: 4px; }
 .dev-line { margin: 6px 0 0; text-align: center; font-size: 12.5px; color: #6b7a99; }
+
+/* light mode: no blur and no endless movement, both are costly on a slow phone */
+.lite *, .lite *::before, .lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.lite *:not(.spin):not(.splash i), .lite *::before, .lite *::after { animation: none !important; }
+.lite body .glass, .lite body .tabbar, .lite body .topbar, .lite .organ-sheet { background: var(--glass-solid); }

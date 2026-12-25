@@ -1,6 +1,7 @@
 // Rotatable 3D muscle-and-skeleton body. One viewer is shared by every body map on screen;
 // the flat SVG map stays underneath as the fallback for phones without WebGL.
 // Model: Z-Anatomy, prepared by hpfrei (CC BY-SA 4.0) — see /models/body.LICENSE.txt
+import { prefs } from './prefs.js';
 import { BACK_MAP, SEGMENT_NAMES, SEGMENT_PATHS, painColor } from '/shared/clinical.js';
 
 import { muscleAt } from '/shared/muscles.js';
@@ -12,7 +13,7 @@ const CREDIT = '3D model: Z-Anatomy, hpfrei · CC BY-SA 4.0';
 const SCENERY = { airway: '', vessels: '', airR: 'lungR', airL: 'lungL' };
 const WAVE = { smallInt: [0.0024, 0.011, 3], colon: [0.002, 0.02, 1.6], stomach: [0.0022, 0.03, 2.2] }; // height, spacing (model metres), speed
 const PUSHED = ['liver', 'gallbladder', 'spleen', 'kidneyR', 'kidneyL', 'pancreas'];
-let viewer = null, loading = null, broken = false;
+let viewer = null, loading = null;
 
 // BACK_MAP is written for the flat drawing, which is seen from the viewer's side. A 3D point already has its
 // anatomical side, so swap left and right before looking up the name of the same place on the back.
@@ -36,11 +37,14 @@ const files = new Map();
 const grab = (url, as) => files.get(url) || files.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(url + ' ' + r.status); return r[as](); }).catch((e) => { files.delete(url); throw e; })).get(url);
 
 async function build() {
+  const lite = !!prefs.get('lite'); // cheaper shading, fewer pixels, organs keep still until asked
   const THREE = await import('/vendor/three/three.module.min.js');
   const [list, bin] = await Promise.all([fetch('/models/body.json').then((r) => r.json()), fetch('/models/body.bin').then((r) => r.arrayBuffer())]);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: !lite, alpha: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
+  // clear-coated surfaces cost twice; the light mode uses the plain one and drops the settings it lacks
+  const Glossy = lite ? class extends THREE.MeshStandardMaterial { constructor({ clearcoat, clearcoatRoughness, ...rest }) { super(rest); } } : THREE.MeshPhysicalMaterial;
   const H = list.H;
   const pivot = new THREE.Group();
   const scene = new THREE.Scene();
@@ -102,7 +106,11 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
     sh.vertexShader = 'uniform vec4 uTint[' + N * 2 + '];\nattribute float aRegion;\nattribute float aTone;\nattribute vec2 aFib;\nattribute vec4 aEx;\nvarying vec4 vTint;\nvarying vec2 vFib;\nvarying vec4 vEx;\nvarying float vTone;\nvarying float vEye;\n' +
       sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTint = uTint[int(aRegion + 0.5)];\n  vFib = aFib / 60.0;\n  vEx = vec4(aEx.x / 255.0, aEx.y / 127.5, aEx.z / 255.0, mod(aEx.w, 2.0));\n  vTone = aTone;\n  vEye = step(3.5, aEx.w);');
     sh.fragmentShader = 'varying vec4 vTint;\nvarying vec2 vFib;\nvarying vec4 vEx;\nvarying float vTone;\nvarying float vEye;\n' + NOISE + sh.fragmentShader
-      .replace('#include <color_fragment>', `#include <color_fragment>
+      .replace('#include <color_fragment>', lite ? `#include <color_fragment>
+  if (vEx.y > 1.5) discard;
+  vec3 flat_ = mix(mix(vec3(0.46, 0.07, 0.055), vec3(0.73, 0.65, 0.55), smoothstep(0.34, 0.66, min(vEx.y, 1.0))), vec3(0.74, 0.64, 0.48), vEx.w);
+  diffuseColor.rgb = mix(mix(flat_, vec3(0.05, 0.13, 0.22), vEye), vTint.rgb, vTint.a * 0.9);
+  diffuseColor.rgb *= mix(vec3(0.16, 0.055, 0.05), vec3(1.0), max(smoothstep(0.0, 0.92, vEx.x), vEye * 0.8));` : `#include <color_fragment>
   if (vEx.y > 1.5) discard; // the sheet over the straight belly muscles is cut away
   vec2 q = vFib + vTone * 91.0 + 0.5 * sin(vEx.z * 21.0 + vFib.yx * 0.12);
   float px = max(length(fwidth(vFib)), 1e-4);
@@ -120,7 +128,8 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
   diffuseColor.rgb = mix(mix(mix(belly, sinew, ten), bony, vEx.w), eye, vEye);
   diffuseColor.rgb = mix(diffuseColor.rgb, vTint.rgb, vTint.a * 0.9);
   float open = max(smoothstep(0.0, 0.92, vEx.x), vEye * 0.8);
-  diffuseColor.rgb *= mix(vec3(0.16, 0.055, 0.05), vec3(1.0), open);`)
+  diffuseColor.rgb *= mix(vec3(0.16, 0.055, 0.05), vec3(1.0), open);`);
+    if (!lite) sh.fragmentShader = sh.fragmentShader
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(mix(0.40, 0.34, ten), 0.55, vEx.w) + (0.5 - fine) * 0.14 + (1.0 - open) * 0.3;\n  roughnessFactor = mix(roughnessFactor, 0.06, vEye);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = relief(normal, -vViewPosition, (mid * 0.00055 * fMid + fine * 0.00022 * fFine) * (1.0 - vEx.w));')
       .replace('#include <opaque_fragment>', '  outgoingLight = mix(outgoingLight, diffuseColor.rgb * 0.5, (1.0 - open) * 0.55);\n  outgoingLight += vec3(0.30, 0.055, 0.04) * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0) * open * (1.0 - vEx.w) * (1.0 - vTint.a);\n#include <opaque_fragment>');
@@ -170,7 +179,14 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
       return '1.0 - smoothstep(' + f(width * 0.35) + ', ' + f(width) + ' + fwidth(mmP.x + mmP.y) / ' + f(size) + ', abs(vnoise3(' + at + ') - 0.5))';
     };
     material.onBeforeCompile = (sh, r) => {
-      before.call(material, sh, r);
+      if (!lite) before.call(material, sh, r); // the travelling waves of the gut
+      if (lite) {
+        sh.uniforms.uLone = lone;
+        sh.uniforms.uMark = material.userData.mark;
+        sh.vertexShader = 'attribute vec2 aAo;\nattribute vec4 aHue;\nvarying vec2 vAo;\nvarying vec4 vHue;\n' + sh.vertexShader.replace('#include <project_vertex>', '  vAo = aAo;\n  vHue = vec4(aHue.rgb * aHue.rgb, aHue.a);\n#include <project_vertex>');
+        sh.fragmentShader = 'uniform float uLone;\nuniform vec4 uMark;\nvarying vec2 vAo;\nvarying vec4 vHue;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  float open = smoothstep(0.0, 0.7, mix(vAo.x, vAo.y, uLone));\n  diffuseColor.rgb *= vHue.rgb * mix(vec3(0.24, 0.10, 0.09), vec3(1.0), open);\n  diffuseColor.rgb = mix(diffuseColor.rgb, uMark.rgb * (0.4 + 0.6 * open), uMark.a);');
+        return;
+      }
       sh.uniforms.uLone = lone;
       sh.uniforms.uMark = material.userData.mark;
       sh.vertexShader = 'attribute vec2 aAo;\nattribute vec4 aHue;\nvarying vec2 vAo;\nvarying vec4 vHue;\nvarying vec3 vTis;\n' + sh.vertexShader.replace('#include <project_vertex>', '  vAo = aAo;\n  vHue = vec4(aHue.rgb * aHue.rgb, aHue.a);\n  vTis = position;\n#include <project_vertex>');
@@ -187,7 +203,7 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
     };
     material.customProgramCacheKey = () => 'tissue' + key + code;
   };
-  let paused = false; // the movement is the point of this view, so it runs until the person pauses it
+  let paused = lite; // the movement is the point of this view; on a slow phone it waits for the play button
   const bump = (x, at, width) => Math.exp(-(((x - at) / width) ** 2));
   const animate = (t) => {
     clock.value = t;
@@ -216,7 +232,7 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
 
   // Both rows of teeth sit around the tongue; a tap on them opens the jaws to mark a single tooth.
   const addTeeth = () => Promise.all([grab('/models/teeth.json', 'json'), grab('/models/teeth.bin', 'arrayBuffer')]).then(([list, bin]) => {
-    const k = H * 0.0213, enamel = new THREE.MeshPhysicalMaterial({ color: '#efe9dc', roughness: 0.24, clearcoat: 0.8 }), gum = new THREE.MeshPhysicalMaterial({ color: '#c4656a', roughness: 0.36, clearcoat: 0.6, side: THREE.DoubleSide });
+    const k = H * 0.0213, enamel = new Glossy({ color: '#efe9dc', roughness: 0.24, clearcoat: 0.8 }), gum = new Glossy({ color: '#c4656a', roughness: 0.36, clearcoat: 0.6, side: THREE.DoubleSide });
     for (const m of [enamel, gum]) m.userData.mark = { value: new THREE.Vector4() };
     for (const p of list.parts) {
       const tooth = /^(upper|lower)-(right|left)-/.test(p.name);
@@ -255,7 +271,7 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
       g.computeBoundingBox();
       const home = mate ? mate.userData.home.clone() : g.boundingBox.getCenter(new THREE.Vector3());
       g.translate(-home.x, -home.y, -home.z);
-      const material = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, side: lung ? THREE.FrontSide : THREE.DoubleSide, transparent: lung, opacity: lung ? 0.5 : 1, depthWrite: !lung });
+      const material = new Glossy({ color: '#ffffff', roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3, side: lung ? THREE.FrontSide : THREE.DoubleSide, transparent: lung, opacity: lung ? 0.5 : 1, depthWrite: !lung });
       if (WAVE[p.code]) ripple(material, ...WAVE[p.code]);
       tissue(material, p.code);
       const mesh = new THREE.Mesh(g, material);
@@ -268,7 +284,7 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
     addTeeth().then(() => { paintAll(); draw(); }).catch((e) => console.warn('3D teeth unavailable', e));
   }).catch((e) => { organsLoading = null; console.warn('3D organs unavailable', e); }));
   // Fetch the organ files quietly once the body is up, so that opening them does not have to wait.
-  if (!(navigator.connection && navigator.connection.saveData)) {
+  if (!lite && !(navigator.connection && navigator.connection.saveData)) {
     setTimeout(() => ['organs', 'teeth'].forEach((n) => { grab('/models/' + n + '.json', 'json').catch(() => {}); grab('/models/' + n + '.bin', 'arrayBuffer').catch(() => {}); }), 1500);
   }
   const showOrgans = (on) => {
@@ -344,7 +360,7 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
     tools.append(b);
     return b;
   };
-  const pauseButton = tool('❚❚', 'Harakatni to‘xtatish', (btn) => {
+  const pauseButton = tool(lite ? '▶' : '❚❚', lite ? 'Harakatni davom ettirish' : 'Harakatni to‘xtatish', (btn) => {
     paused = !paused;
     btn.textContent = paused ? '▶' : '❚❚';
     btn.title = paused ? 'Harakatni davom ettirish' : 'Harakatni to‘xtatish';
@@ -401,7 +417,8 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
       if (streak > 8 && pace > 40 && motionPixels > 3.5e5) { motionPixels *= 0.75; streak = 2; }
       clearTimeout(rest);
       if (inMotion && !organsMove()) rest = setTimeout(() => { settling = true; draw(); }, 260);
-      const ratio = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 3, Math.sqrt((inMotion ? motionPixels : 1.7e6) / (w * h)));
+      const ratio = lite ? Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt((inMotion ? 3.5e5 : 8e5) / (w * h)))
+        : Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 3, Math.sqrt((inMotion ? motionPixels : 1.7e6) / (w * h)));
       const s = renderer.getSize(new THREE.Vector2());
       if (Math.abs(renderer.getPixelRatio() - ratio) > 0.01) renderer.setPixelRatio(ratio);
       if (s.x !== w || s.y !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -543,7 +560,7 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
       state.sel = opts.sel || {};
       paintAll();
       draw();
-      if (opts.spin) spin();
+      if (opts.spin && !lite) spin(); // on a slow phone the preview keeps still
     }
   };
 }
@@ -551,18 +568,36 @@ vec3 relief(vec3 N, vec3 P, float h) { vec3 sx = dFdx(P), sy = dFdy(P); vec3 r1 
 /** Puts the 3D body into `box`, hiding the flat SVG already there. Does nothing if the phone cannot show 3D. */
 export function mount3d(box, opts) {
   if (!box) return;
+  // Only the 3D body is ever shown: the flat drawing under it stays hidden.
   const hideFlat = () => box.querySelectorAll(':scope > svg, :scope > .body-stage, :scope > .body-svg').forEach((n) => { n.style.display = 'none'; });
   hideFlat();
-  if (broken) return;
   box.__opts = opts;
   const attach = () => {
     if (!box.isConnected) return;
     hideFlat();
+    box.querySelector(':scope > .body3d-wait')?.remove();
     if (viewer.host.parentNode !== box) box.prepend(viewer.host);
     viewer.update(box.__opts);
   };
   if (viewer) { attach(); return; }
-  box.setAttribute('aria-busy', 'true');
-  loading = loading || build().then((v) => { viewer = v; }).catch((e) => { broken = true; console.warn('3D body unavailable', e); });
-  loading.then(() => { box.removeAttribute('aria-busy'); if (viewer) attach(); });
+  let wait = box.querySelector(':scope > .body3d-wait');
+  if (!wait) {
+    wait = document.createElement('div');
+    wait.className = 'body3d-wait';
+    wait.style.cssText = 'display:flex;flex:1 1 100%;width:100%;min-height:' + (opts.spin ? 120 : 360) + 'px;align-items:center;justify-content:center;text-align:center;padding:16px;border-radius:22px;background:#1b2440;color:#dbe3f5;font:700 14px system-ui';
+    box.append(wait);
+  }
+  // A failed load is tried again by itself; the next visit to the screen starts afresh.
+  const load = (tries) => {
+    wait.textContent = '3D yuklanmoqda…';
+    box.setAttribute('aria-busy', 'true');
+    loading = loading || build().then((v) => { viewer = v; }).catch((e) => { loading = null; console.warn('3D body unavailable', e); });
+    loading.then(() => {
+      if (viewer) { box.removeAttribute('aria-busy'); attach(); return; }
+      if (tries > 1 && box.isConnected) { setTimeout(() => load(tries - 1), 2000); return; }
+      box.removeAttribute('aria-busy');
+      wait.textContent = '3D ko‘rinish ochilmadi. Sahifani qayta oching.';
+    });
+  };
+  load(3);
 }
